@@ -15,13 +15,14 @@
   "footer": {
     "demo": "Dốc Sương is a fictional hotel, made for a personal project. Bookings here are not real and cost nothing.",
     "staff": "Staff sign-in",
-    "address": "Dốc Sương, Ward 3, Đà Lạt"
+    "address": "Dốc Sương, Ward 3, Đà Lạt",
+    "photos": "Photo credits (Wikimedia Commons, resized)"
   },
   "stay": {
     "checkIn": "Check in",
     "checkOut": "Check out",
     "guests": "Guests",
-    "search": "See available rooms",
+    "search": "Find a room",
     "invalid": "Check-out must be after check-in, for 30 nights at most.",
     "offline": "Availability did not load. Check your connection, then change the dates again."
   },
@@ -95,7 +96,7 @@
     "emailSent": "Sent to {to}.",
     "emailFailed": "Sending to {to} failed. The booking is not affected.",
     "emailPending": "Sending to {to}.",
-    "signIn": "Sign-in is simulated. No password needed.",
+    "signIn": "Simulated sign-in. No password needed.",
     "checkoutTitle": "Simulated checkout",
     "checkoutText": "This page stands in for the Stripe payment page. The button below sends the same kind of notice Stripe sends once a guest has paid.",
     "payNow": "Pay {price} (simulated)",
@@ -232,7 +233,7 @@
     "refunding": "Refunding",
     "managerOnly": "Only a manager can change prices, edit content and refund. You are viewing as a receptionist.",
     "empty": "No bookings with this status.",
-    "showing": "{n} bookings, latest check-in first",
+    "showing": "Showing {n} of {total} bookings, latest check-in first",
     "nameVi": "Vietnamese name",
     "nameEn": "English name",
     "price": "Price a night (VND)",

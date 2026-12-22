@@ -6,7 +6,7 @@ import { createBooking, getBooking, refundBooking } from "@/lib/booking";
 import { addDays, today } from "@/lib/dates";
 import { asUser, pool } from "@/lib/db";
 import { createCheckout, refundPayment, signedPaidEvent } from "@/lib/payments";
-import { demoStaff } from "@/lib/session";
+import { createSession, demoStaff, readSession } from "@/lib/session";
 
 // Every test starts with an empty hotel. "attic" has two rooms.
 beforeEach(async () => {
@@ -166,6 +166,22 @@ test("a failing mail service leaves the booking confirmed", async () => {
   expect(await getBooking(id)).toMatchObject({ status: "confirmed", email_status: "failed" });
 });
 
+test("with a Resend key the email is sent once, in the guest's language", async () => {
+  const id = await createBooking({ ...stay(10, 12), locale: "vi" });
+  const sent: { to: string; subject: string }[] = [];
+  vi.stubEnv("RESEND_API_KEY", "re_test");
+  vi.stubGlobal("fetch", async (_: unknown, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)));
+    return Response.json({ id: "email_1" });
+  });
+  for (let i = 0; i < 3; i++) await webhook(signedPaidEvent(id, { eventId: "evt_1" }));
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ to: "test@example.com", subject: expect.stringContaining("Xác nhận đặt phòng") });
+  expect((await getBooking(id))!.email_status).toBe("sent");
+});
+
 test("row level security: what each role can read and change", async () => {
   await createBooking(stay(10, 12));
   const as = <T>(id: string, sql: string) => asUser(id, (db) => db.query(sql)) as Promise<pg.QueryResult>;
@@ -236,9 +252,13 @@ test("simulated payments stay off in production unless switched on", async () =>
   vi.stubEnv("NODE_ENV", "production");
   await expect(createCheckout(b)).rejects.toThrow("disabled in production");
   await expect(webhook(new Request("http://x", { method: "POST", body: "{}" }))).rejects.toThrow("disabled in production");
+  expect(() => createSession(demoStaff.manager)).toThrow("disabled in production");
   // No checkout means no hold left behind.
   await expect(createBooking(stay(20, 22))).rejects.toThrow("disabled in production");
   vi.stubEnv("ALLOW_SIMULATED", "1");
+  vi.stubEnv("SESSION_SECRET", "x");
+  expect(readSession(createSession(demoStaff.manager))).toBe(demoStaff.manager);
+  expect(readSession(createSession(demoStaff.reception).replace(/1\./, "2."))).toBeNull();
   expect(await createCheckout(b)).toContain("/checkout/");
   vi.unstubAllEnvs();
   expect((await pool.query("select status from bookings where check_in = $1", [day(20)])).rows).toEqual([{ status: "cancelled" }]);

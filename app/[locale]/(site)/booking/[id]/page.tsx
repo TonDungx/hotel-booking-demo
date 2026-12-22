@@ -43,8 +43,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
       <dl className="self-start rounded-lg bg-white px-5 py-2 sm:px-7">
         {[
           [t.booking.room, `${pick(b, "name", locale)} ${b.number}`],
-          [t.stay.checkIn, `${showDate(b.check_in, locale)}, ${t.booking.from} 14:00`],
-          [t.stay.checkOut, `${showDate(b.check_out, locale)}, ${t.booking.before} 12:00`],
+          [t.stay.checkIn, `${showDate(b.check_in, locale)}, ${t.booking.from}\u00a014:00`],
+          [t.stay.checkOut, `${showDate(b.check_out, locale)}, ${t.booking.before}\u00a012:00`],
           [t.stay.guests, b.guests],
           ["Email", b.guest_email],
           [fill(t.book.total, { n: nightsBetween(b.check_in, b.check_out) }), price],

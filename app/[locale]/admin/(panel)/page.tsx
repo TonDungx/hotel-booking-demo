@@ -35,7 +35,7 @@ export default async function Calendar({ params, searchParams }: PageProps<"/[lo
   const short = (d: string) =>
     new Date(d).toLocaleDateString(locale === "vi" ? "vi-VN" : "en-GB", { day: "numeric", month: "numeric", timeZone: "UTC" });
   const dow = (d: string) => new Date(d).toLocaleDateString(locale === "vi" ? "vi-VN" : "en-GB", { weekday: "short", timeZone: "UTC" });
-  const cols = "grid grid-cols-[7.5rem_repeat(7,minmax(5.5rem,1fr))]";
+  const cols = "grid grid-cols-[8.75rem_repeat(7,minmax(5.5rem,1fr))]";
   const week = (d: string) => `/${locale}/admin?week=${d}`;
 
   return (

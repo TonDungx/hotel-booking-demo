@@ -8,7 +8,8 @@ export default defineConfig({
   globalSetup: "./tests/setup.ts",
   workers: 1,
   reporter: "list",
-  use: { baseURL: "http://localhost:3101", trace: "retain-on-failure" },
+  // PW_CHANNEL=chrome uses the installed Chrome instead of `npx playwright install chromium`.
+  use: { channel: process.env.PW_CHANNEL, baseURL: "http://localhost:3101", trace: "retain-on-failure" },
   webServer: {
     command: "node node_modules/next/dist/bin/next start -p 3101",
     url: "http://localhost:3101/robots.txt",

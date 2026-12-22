@@ -32,7 +32,7 @@ export default async function Login({ params, searchParams }: PageProps<"/[local
         </form>
       )}
 
-      {!real && <p className="notice mt-6"><strong>{dict.simulated.label}.</strong> {dict.simulated.signIn}</p>}
+      {!real && <p className="notice mt-6">{dict.simulated.signIn}</p>}
       <div className="mt-8 space-y-6">
         {roles.map(([as, label, text]) => (
           <form key={as} action={signIn} className="border-t border-line pt-6">

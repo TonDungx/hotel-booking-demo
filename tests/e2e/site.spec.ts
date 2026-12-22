@@ -25,7 +25,7 @@ test("a guest books in Vietnamese, from the key board to the confirmation email"
   await page.getByLabel("Nhận phòng").fill(day(60));
   await page.getByLabel("Trả phòng").fill(day(62));
   await expect(page.getByTestId("board-summary")).toContainText("Còn 20 trên 20 phòng");
-  await page.getByRole("button", { name: "Xem phòng trống" }).click();
+  await page.getByRole("button", { name: "Tìm phòng" }).click();
   await page.getByRole("link", { name: "Xem Phòng Áp Mái" }).click();
   await expect(page.getByTestId("total")).toHaveText("6.800.000 đ");
   await page.getByLabel("Email của bạn").fill("khach@example.com");

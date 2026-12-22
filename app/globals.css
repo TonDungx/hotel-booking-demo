@@ -37,7 +37,8 @@
     width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px; border: 1.5px solid #7d918c; border-radius: 6px;
     background: #fff; color: var(--color-pine); font-size: 1rem;
   }
-  .notice { border-left: 4px solid var(--color-brass); background: #fff; padding: 12px 16px; }
+  input[type="date"].field { padding-inline: 8px 6px; }
+  .notice { border-radius: 6px; background: #f5e6c4; padding: 12px 16px; }
 
   /* The key board. Every key is a real room; an empty hook is a room that is taken. */
   .keys { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
@@ -51,7 +52,7 @@
   }
   .fob {
     position: absolute; inset: 4px 1px 0; display: flex; align-items: flex-end; justify-content: center;
-    padding-bottom: 7px; max-width: 46px; margin-inline: auto; font-weight: 600; font-size: 0.88rem; color: var(--color-pine);
+    padding-bottom: 7px; max-width: 38px; margin-inline: auto; font-weight: 600; font-size: 0.88rem; color: var(--color-pine);
     transform-origin: 50% 0; transition: transform 0.35s ease, opacity 0.25s;
   }
   .fob::before {

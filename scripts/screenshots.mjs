@@ -1,15 +1,17 @@
 // Takes screenshots of a running app: node scripts/screenshots.mjs <folder> [name filter]
+// VIEWPORT=1 captures the first screen only.
+// PW_CHANNEL=chrome uses the installed Chrome instead of the browser Playwright downloads.
 import { mkdirSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
 const [dir = "docs/screenshots", only = ""] = process.argv.slice(2);
 const base = "http://localhost:3101";
 mkdirSync(dir, { recursive: true });
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.PW_CHANNEL });
 const later = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
 for (const width of [375, 1440]) {
-  const page = await browser.newPage({ viewport: { width, height: width === 375 ? 812 : 900 } });
+  const page = await browser.newPage({ locale: "vi-VN", viewport: { width, height: width === 375 ? 812 : 900 } });
   page.on("console", (m) => m.type() === "error" && console.log("console error:", page.url(), m.text()));
   page.on("pageerror", (e) => console.log("page error:", page.url(), e.message));
   const shot = async (name, path) => {
@@ -17,10 +19,10 @@ for (const width of [375, 1440]) {
     if (only && !name.includes(only)) return;
     // Scroll once so lazy images load.
     await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } scrollTo(0, 0); });
-    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(700);
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (extra > 0) console.log(`${name} ${width}: ${extra}px wider than the screen`);
-    await page.screenshot({ path: `${dir}/${name}-${width}.png`, fullPage: true });
+    await page.screenshot({ path: `${dir}/${name}-${width}.png`, fullPage: !process.env.VIEWPORT });
   };
   await shot("home", "/vi");
   await shot("home-en", "/en");

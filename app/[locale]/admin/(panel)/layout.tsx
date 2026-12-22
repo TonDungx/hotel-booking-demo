@@ -39,7 +39,7 @@ export default async function AdminLayout({ children, params }: LayoutProps<"/[l
       </header>
       <main className="wrap pt-6 pb-20">
         <p className="mb-5 text-sm text-moss" data-testid="role">
-          {t[staff.role]}{!usesSupabaseAuth() && `. ${dict.simulated.label}: ${dict.simulated.signIn}`}
+          {t[staff.role]}{!usesSupabaseAuth() && `. ${dict.simulated.signIn}`}
         </p>
         {staff.role !== "manager" && <p className="notice mb-6 text-sm">{t.managerOnly}</p>}
         {children}

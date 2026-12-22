@@ -17,8 +17,8 @@ export default async function Bookings({ params, searchParams }: PageProps<"/[lo
 
   // ponytail: newest 100, add paging when a demo hotel needs more
   const { rows } = await asUser(staff.userId, (db) =>
-    db.query<Booking>(
-      `select * from (
+    db.query<Booking & { total: number }>(
+      `select *, count(*) over () as total from (
          select b.id, b.guest_email, b.check_in, b.check_out, b.total_vnd, r.number, e.status as email_status,
            case when b.status = 'hold' and b.expires_at < now() then 'expired' else b.status end as status
          from bookings b join rooms r on r.id = b.room_id left join emails e on e.booking_id = b.id
@@ -38,7 +38,7 @@ export default async function Bookings({ params, searchParams }: PageProps<"/[lo
           </Link>
         ))}
       </nav>
-      <p className="mt-4 text-sm text-moss">{rows.length ? fill(t.showing, { n: rows.length }) : t.empty}</p>
+      <p className="mt-4 text-sm text-moss">{rows.length ? fill(t.showing, { n: rows.length, total: rows[0].total }) : t.empty}</p>
       {rows.length > 0 && (
         <table className="mt-3 w-full bg-white text-sm max-md:block">
           <thead className="max-md:sr-only">

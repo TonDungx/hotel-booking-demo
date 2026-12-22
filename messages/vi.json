@@ -15,13 +15,14 @@
   "footer": {
     "demo": "Dốc Sương là khách sạn hư cấu, làm cho một dự án cá nhân. Đặt phòng ở đây không có thật và không mất tiền.",
     "staff": "Dành cho nhân viên",
-    "address": "Dốc Sương, Phường 3, Đà Lạt"
+    "address": "Dốc Sương, Phường 3, Đà Lạt",
+    "photos": "Nguồn ảnh (Wikimedia Commons, đã thu nhỏ)"
   },
   "stay": {
     "checkIn": "Nhận phòng",
     "checkOut": "Trả phòng",
     "guests": "Số khách",
-    "search": "Xem phòng trống",
+    "search": "Tìm phòng",
     "invalid": "Ngày trả phòng phải sau ngày nhận phòng, tối đa 30 đêm.",
     "offline": "Không tải được phòng trống. Kiểm tra mạng rồi đổi lại ngày."
   },
@@ -51,7 +52,7 @@
     "soldOut": "Hết phòng cho ngày này",
     "tooSmall": "Không đủ chỗ cho {n} khách",
     "view": "Xem {name}",
-    "forDates": "{in} – {out}, {n} đêm, {g} khách"
+    "forDates": "{in} – {out}, {n} đêm, {g} khách"
   },
   "book": {
     "heading": "Đặt phòng này",
@@ -95,7 +96,7 @@
     "emailSent": "Đã gửi tới {to}.",
     "emailFailed": "Gửi tới {to} không thành công. Đơn đặt phòng không bị ảnh hưởng.",
     "emailPending": "Đang gửi tới {to}.",
-    "signIn": "Đăng nhập giả lập, không cần mật khẩu.",
+    "signIn": "Đăng nhập giả lập (simulated), không cần mật khẩu.",
     "checkoutTitle": "Thanh toán giả lập",
     "checkoutText": "Trang này đóng vai trang thanh toán của Stripe. Nút bên dưới gửi đúng loại thông báo mà Stripe sẽ gửi khi khách trả tiền xong.",
     "payNow": "Trả {price} (giả lập)",
@@ -232,7 +233,7 @@
     "refunding": "Đang hoàn tiền",
     "managerOnly": "Chỉ quản lý được sửa giá, sửa nội dung và hoàn tiền. Bạn đang xem với vai trò lễ tân.",
     "empty": "Không có đơn nào ở trạng thái này.",
-    "showing": "{n} đơn, ngày nhận phòng gần nhất ở trên",
+    "showing": "Đang xem {n} trên {total} đơn, ngày nhận phòng xa nhất ở trên",
     "nameVi": "Tên tiếng Việt",
     "nameEn": "Tên tiếng Anh",
     "price": "Giá một đêm (đ)",

@@ -40,7 +40,7 @@ export function BookForm({
         <strong data-testid="total">{money(price * nights, locale)}</strong>
       </p>
       <button className="btn mt-4 w-full" disabled={pending || !valid || !free}>{pending ? t.submitting : t.submit}</button>
-      {state.error && !pending && <p role="alert" className="notice mt-4 bg-fog">{t[state.error]}</p>}
+      {state.error && !pending && <p role="alert" className="notice mt-4">{t[state.error]}</p>}
       <p className="mt-3 text-sm text-moss">{t.note}{simulated && ` ${simulated}`}</p>
     </form>
   );
