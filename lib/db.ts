@@ -4,7 +4,13 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (v) => v); // keep "2026-12-24", 
 pg.types.setTypeParser(pg.types.builtins.INT8, Number); // VND totals stay far below 2^53
 
 const store = globalThis as unknown as { pool?: pg.Pool };
-export const pool = (store.pool ??= new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 }));
+function connect() {
+  const p = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+  // Without a listener, a dropped idle connection would stop the whole server.
+  p.on("error", (e) => console.error("idle database connection lost:", e.message));
+  return p;
+}
+export const pool = (store.pool ??= connect());
 
 export async function tx<T>(fn: (db: pg.PoolClient) => Promise<T>): Promise<T> {
   const db = await pool.connect();

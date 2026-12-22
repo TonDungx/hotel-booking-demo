@@ -85,7 +85,25 @@ npm test                                                  # rules, webhook, refu
 npm run build && npx playwright install chromium && npm run test:e2e
 ```
 
-RESULTS
+`PW_CHANNEL=chrome npm run test:e2e` uses an installed Chrome instead of the Playwright download.
+
+Results on 22 December 2026, on a Windows 11 laptop with 16 GB of RAM:
+
+| Check | Result |
+|---|---|
+| Vitest | 21 of 21 passed |
+| Playwright, production build, Chrome | 9 of 9 passed |
+| 20 guests race for the last room, 10 rounds | 1 booking and 19 "sold out" every round |
+| Same webhook event three times | 1 booking, 1 email |
+| Lighthouse mobile performance, 3 runs per page | Home 97, 100, 100. Rooms 100, 99, 100. Room detail 100, 99, 96 |
+
+The browser test pays through the simulated checkout. Paying with a Stripe test card has not been run, because it needs a Stripe account.
+
+To repeat the Lighthouse runs, start the production build with `ALLOW_SIMULATED=1` and run:
+
+```bash
+npx lighthouse@13.9.1 http://localhost:3101/vi --chrome-flags="--headless=new" --view
+```
 
 ## Limits
 
