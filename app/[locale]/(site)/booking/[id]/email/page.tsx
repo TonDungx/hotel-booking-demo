@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Poll } from "@/components/Countdown";
 import { getBooking } from "@/lib/booking";
 import { pool } from "@/lib/db";
 import { fill } from "@/lib/format";
@@ -20,6 +21,7 @@ export default async function EmailPage({ params }: PageProps<"/[locale]/booking
   return (
     <div className="wrap max-w-3xl pt-12">
       <h1 className="title">{t.emailPage.title}</h1>
+      {mail?.status === "pending" && <Poll every={5000} />}
       {mail ? (
         <>
           <p className="notice mt-6">

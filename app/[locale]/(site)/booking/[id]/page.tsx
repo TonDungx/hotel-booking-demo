@@ -36,6 +36,8 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
         )}
         {/* A payment made in the last seconds can arrive after the hold ran out. */}
         {status === "expired" && <Poll every={10_000} />}
+        {/* The booking is confirmed a moment before its email is written. */}
+        {status === "confirmed" && !b.email_status && <Poll every={5000} />}
         {(over || b.email_status) && (
           <div className="mt-6 flex flex-wrap gap-3">
             {over && <Link href={`/${locale}/rooms`} className="btn">{t.booking.again}</Link>}

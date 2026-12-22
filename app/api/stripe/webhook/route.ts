@@ -21,5 +21,6 @@ export async function POST(req: Request) {
     return Response.json({ result: "ignored" });
 
   // If this throws, Stripe gets a 500 and sends the event again.
-  return Response.json({ result: await handlePaid(event.id, bookingId, ref) });
+  const result = await handlePaid(event.id, bookingId, ref);
+  return Response.json({ result }, { status: result === "email_pending" ? 503 : 200 }); // 503: same, for the email
 }

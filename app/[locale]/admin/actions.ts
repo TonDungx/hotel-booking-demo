@@ -36,7 +36,7 @@ export async function signOut(form: FormData) {
   redirect(`${home(form)}/login`);
 }
 
-export type SaveState = { saved?: boolean; failed?: boolean };
+export type SaveState = { saved?: boolean; failed?: boolean; offline?: boolean };
 
 export async function saveRoomType(_: SaveState, form: FormData): Promise<SaveState> {
   const staff = await getStaff();

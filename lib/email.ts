@@ -2,7 +2,7 @@ import { Resend } from "resend";
 import type { Booking } from "./booking";
 import { appUrl, requireSimulation } from "./config";
 import { nightsBetween } from "./dates";
-import { tx } from "./db";
+import { pool } from "./db";
 import { fill, money, pick, showDate } from "./format";
 import { getDict } from "./i18n";
 
@@ -32,37 +32,52 @@ export function confirmationEmail(b: Booking) {
 }
 
 /**
- * Sends one confirmation per booking. The email row stays locked while the mail service answers, so
- * the same event delivered twice at once waits here and then finds the email done. If the server
- * stops halfway the row is not saved, and the next delivery sends the email.
- * A refusal from the mail service is recorded and never undoes the booking. Only a database problem
- * throws, which makes Stripe deliver the event again.
+ * Sends one confirmation per booking. Returns false when the email may still have to be sent, so the
+ * webhook must not answer "done".
+ * The claim is saved before the mail service is called, so no connection or lock is held meanwhile.
+ * A claim older than 2 minutes, longer than the call may take, belongs to a server that stopped or
+ * got no clear answer. The next delivery takes it over and repeats the stored email under the same
+ * key, and Resend drops a repeat of a key for 24 hours.
  */
-export const sendConfirmation = (b: Booking) =>
-  tx(async (db) => {
-    const { subject, html } = confirmationEmail(b);
-    const claim = await db.query(
-      `insert into emails (booking_id, recipient, subject, html) values ($1, $2, $3, $4)
-       on conflict (booking_id) do update set status = 'pending' where emails.status = 'pending'`,
-      [b.id, b.guest_email, subject, html],
-    );
-    if (!claim.rowCount) return;
-    let status = "simulated";
-    let error: string | null = null;
+export async function sendConfirmation(b: Booking): Promise<boolean> {
+  const { subject, html } = confirmationEmail(b);
+  const key = process.env.RESEND_API_KEY;
+  let status = key ? "pending" : "simulated";
+  let error: string | null = null;
+  if (!key) {
     try {
-      if (process.env.RESEND_API_KEY) {
-        // Covers a stop after Resend accepted the email: Resend drops a repeat of this key for 24 hours.
-        const r = await new Resend(process.env.RESEND_API_KEY).emails.send(
-          { from: process.env.EMAIL_FROM || "onboarding@resend.dev", to: b.guest_email, subject, html },
-          { idempotencyKey: `confirmation-${b.id}` },
-        );
-        if (r.error) throw new Error(r.error.message);
-        status = "sent";
-      } else requireSimulation("email", "RESEND_API_KEY");
+      requireSimulation("email", "RESEND_API_KEY");
     } catch (e) {
       status = "failed";
       error = String(e);
       console.error("confirmation email failed", b.id, e);
     }
-    await db.query("update emails set status = $2, error = $3 where booking_id = $1", [b.id, status, error]);
-  });
+  }
+  const { rows: [mail] } = await pool.query(
+    `insert into emails (booking_id, recipient, subject, html, status, error) values ($1, $2, $3, $4, $5, $6)
+     on conflict (booking_id) do update set status = excluded.status, error = excluded.error, claimed_at = now()
+       where emails.status = 'pending' and emails.claimed_at < now() - interval '2 minutes'
+     returning recipient, subject, html`,
+    [b.id, b.guest_email, subject, html, status, error],
+  );
+  if (!mail) return (await pool.query("select from emails where booking_id = $1 and status <> 'pending'", [b.id])).rowCount === 1;
+  if (!key) return true;
+
+  try {
+    const r = await new Resend(key).emails.send(
+      { from: process.env.EMAIL_FROM || "onboarding@resend.dev", to: mail.recipient, subject: mail.subject, html: mail.html },
+      { idempotencyKey: `confirmation-${b.id}`, signal: AbortSignal.timeout(15_000) },
+    );
+    if (r.error) {
+      error = r.error.message;
+      const code = r.error.statusCode ?? 0;
+      // Only a plain refusal is final. After a timeout, a 5xx, or "busy" (409, 429) the email stays pending.
+      if (code >= 400 && code < 500 && ![408, 409, 429].includes(code)) status = "failed";
+    } else status = "sent";
+  } catch (e) {
+    error = String(e);
+  }
+  if (error) console.error("confirmation email", status, b.id, error);
+  await pool.query("update emails set status = $2, error = $3 where booking_id = $1 and status = 'pending'", [b.id, status, error]);
+  return status !== "pending";
+}

@@ -67,7 +67,7 @@
     "note": "We hold the room for 35 minutes while you pay. Nothing is charged at this step.",
     "SOLD_OUT": "The last room of this kind was just taken for your dates. Change the dates or look at another room.",
     "INVALID": "Something is not right. Check the dates, the number of guests and your email.",
-    "ERROR": "The room could not be held. Try again in a few minutes."
+    "ERROR": "The room could not be held. Check your connection and try again in a few minutes."
   },
   "booking": {
     "title": "Your booking",
@@ -245,6 +245,7 @@
     "save": "Save changes",
     "saving": "Saving",
     "saved": "Changes saved.",
+    "saveOffline": "The connection failed, so the changes may not be saved. Your edits are still here. Try again.",
     "saveFailed": "Not saved. Fill in every field, with a price from 10,000 to 100,000,000 VND."
   }
 }

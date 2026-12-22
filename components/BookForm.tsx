@@ -1,11 +1,11 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { book } from "@/app/[locale]/(site)/rooms/[slug]/actions";
 import type { BoardRoom } from "@/lib/booking";
 import { nightsBetween } from "@/lib/dates";
 import { fill, money } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
-import { keepForm } from "./keep-form";
+import { useKeptForm } from "./keep-form";
 import { StayFields, useStay, type Stay } from "./stay";
 
 export function BookForm({
@@ -14,14 +14,14 @@ export function BookForm({
   locale: string; slug: string; price: number; maxGuests: number; t: Dict["book"]; tStay: Dict["stay"]; tRooms: Dict["rooms"];
   initial: Stay; initialRooms: BoardRoom[]; simulated?: string;
 }) {
-  const [state, action, pending] = useActionState(book, {});
-  const { stay, setStay, rooms, valid, failed } = useStay(initial, initialRooms, state);
+  const { state, action, submit, pending } = useKeptForm(book, { error: "ERROR" });
+  const { stay, setStay, rooms, valid, failed } = useStay(initial, initialRooms, state.error === "SOLD_OUT" ? state : undefined);
   const [sent, setSent] = useState<Stay>();
   const free = rooms.filter((r) => r.slug === slug && r.free).length;
   const nights = valid ? nightsBetween(stay.checkIn, stay.checkOut) : 0;
 
   return (
-    <form action={action} onSubmit={(e) => { setSent(stay); keepForm(action)(e); }} className="rounded-lg bg-white p-5 sm:p-7">
+    <form action={action} onSubmit={(e) => { setSent(stay); submit(e); }} className="rounded-lg bg-white p-5 sm:p-7">
       <h2 className="text-2xl">{t.heading}</h2>
       <div className="mt-5 grid grid-cols-2 gap-3">
         <StayFields t={tStay} stay={stay} onChange={setStay} maxGuests={maxGuests} />

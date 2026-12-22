@@ -1,14 +1,13 @@
 "use client";
-import { useActionState } from "react";
 import { saveRoomType } from "@/app/[locale]/admin/actions";
-import { keepForm } from "./keep-form";
+import { useKeptForm } from "./keep-form";
 import type { RoomType } from "@/lib/booking";
 import type { Dict } from "@/lib/i18n";
 
 export function RoomTypeForm({ type, canEdit, t }: { type: RoomType; canEdit: boolean; t: Dict["admin"] }) {
-  const [state, action, pending] = useActionState(saveRoomType, {});
+  const { state, action, submit, pending } = useKeptForm(saveRoomType, { offline: true });
   return (
-    <form action={action} onSubmit={keepForm(action)} className="bg-white p-5 sm:p-6" data-testid={`edit-${type.slug}`}>
+    <form action={action} onSubmit={submit} className="bg-white p-5 sm:p-6" data-testid={`edit-${type.slug}`}>
       <fieldset disabled={!canEdit || pending} className="grid gap-4 md:grid-cols-2">
         <input type="hidden" name="slug" value={type.slug} />
         <label><span className="label">{t.nameVi}</span><input className="field" name="name_vi" required defaultValue={type.name_vi} /></label>
@@ -18,7 +17,7 @@ export function RoomTypeForm({ type, canEdit, t }: { type: RoomType; canEdit: bo
         <label><span className="label">{t.price}</span><input className="field" name="price" type="number" min={10000} max={100000000} step={1} required defaultValue={type.price_vnd} /></label>
         {canEdit && <button className="btn self-end justify-self-start">{pending ? t.saving : t.save}</button>}
       </fieldset>
-      <p role="status" className="font-semibold not-empty:mt-4">{!pending && (state.saved ? t.saved : state.failed ? t.saveFailed : "")}</p>
+      <p role="status" className="font-semibold not-empty:mt-4">{!pending && (state.saved ? t.saved : state.offline ? t.saveOffline : state.failed ? t.saveFailed : "")}</p>
     </form>
   );
 }

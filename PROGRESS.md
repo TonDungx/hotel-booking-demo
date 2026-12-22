@@ -21,8 +21,19 @@ Cập nhật: 22/12/2026. Cả 4 giai đoạn trong `docs/SPEC.md` đã có code
 - **V1:** báo hết phòng xong, form giữ nguyên email và số khách, số phòng trống được đọc lại. Form sửa giá của quản lý có cùng lỗi, đã sửa chung.
 - **N1, N2:** mã đơn giả dạng UUID, body `null` và địa chỉ có byte NUL không còn gây lỗi 500.
 - **N3:** `?week=` ngoài khoảng năm 2000–2099 thì hiện tuần này.
-- **N4:** email dở dang vì server dừng giữa chừng sẽ được gửi ở lần webhook sau, vẫn chỉ một email. Email bị Resend từ chối thì ghi "Gửi lỗi", không tự gửi lại.
+- **N4:** email dở dang vì server dừng giữa chừng sẽ được gửi ở lần webhook sau, vẫn chỉ một email. Email bị Resend từ chối thì ghi "Gửi lỗi", không tự gửi lại. Cách làm đã đổi ở M1.
 - **N5–N8:** tách hai nút ở đơn đã hoàn tiền; báo khi phòng không đủ chỗ hoặc ngày trong đường dẫn không dùng được; trang hết giờ vẫn tự cập nhật.
+
+## Đã sửa sau kiểm tra độc lập vòng 2
+
+- **M1:** không còn giữ kết nối hay khoá database trong lúc chờ Resend hoặc chờ Stripe hoàn tiền. Email được ghi "đang gửi" kèm thời điểm trước khi gọi Resend; lần gọi có thời hạn 15 giây. Webhook tới trong lúc đó nhận 503 để Stripe gửi lại sau; dấu quá 2 phút thì lần sau nhận lại, dùng cùng nội dung và cùng khoá chống trùng. Hết giờ, lỗi mạng hoặc Resend lỗi 5xx thì vẫn là "đang gửi", không ghi là bị từ chối.
+- **M2:** trang đơn tiếp tục cập nhật cho tới khi có email; trang xem email cập nhật cho tới khi gửi xong.
+- **M3:** mất mạng khi giữ phòng hoặc lưu giá thì báo ngay trong form, dữ liệu đã nhập còn nguyên.
+
+## Hạn chế đã biết
+
+- `/en/booking/%E0%A4%A` (địa chỉ mã hoá sai) trả 500 ở bản production thay vì 404. Có thể lỗi nằm ở tầng Next.js, chưa tìm nguyên nhân.
+- Email chỉ được gửi lại khi Stripe gửi lại webhook. Stripe ngừng gửi thì email đứng ở "đang gửi", chưa có nút gửi tay.
 
 ## Chưa làm, vì cần tài khoản ngoài
 

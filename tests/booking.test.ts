@@ -1,6 +1,7 @@
 import pg from "pg";
 import Stripe from "stripe";
-import { afterAll, beforeEach, expect, test, vi } from "vitest";
+import { setTimeout as sleep } from "node:timers/promises";
+import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
 import { POST as refundApi } from "@/app/api/admin/refund/route";
 import { POST as webhook } from "@/app/api/stripe/webhook/route";
 import { createBooking, getBooking, refundBooking } from "@/lib/booking";
@@ -9,11 +10,28 @@ import { asUser, pool } from "@/lib/db";
 import { createCheckout, refundPayment, signedPaidEvent } from "@/lib/payments";
 import { createSession, demoStaff, readSession } from "@/lib/session";
 
+const refundDelay = vi.hoisted(() => ({ ms: 0 }));
+vi.mock("@/lib/payments", async (original) => {
+  const real = await original<typeof import("@/lib/payments")>();
+  return {
+    ...real,
+    refundPayment: async (...args: Parameters<typeof real.refundPayment>) => {
+      await sleep(refundDelay.ms);
+      return real.refundPayment(...args);
+    },
+  };
+});
 vi.mock("@/lib/auth", () => ({ getStaff: async () => ({ userId: "x", role: "manager" }) }));
 
 // Every test starts with an empty hotel. "attic" has two rooms.
 beforeEach(async () => {
   await pool.query("truncate bookings, payment_events, emails");
+});
+afterEach(() => {
+  refundDelay.ms = 0;
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 afterAll(() => pool.end());
 
@@ -22,6 +40,30 @@ const stay = (from: number, to: number, slug = "attic") => ({
   slug, checkIn: day(from), checkOut: day(to), guests: 2, email: "test@example.com", locale: "en" as const,
 });
 const status = async (id: string) => (await getBooking(id))!.status;
+/** Answers for Resend. Each call is recorded with its idempotency key and body. */
+function fakeResend(answer: (signal: AbortSignal | undefined, call: number) => Promise<Response>) {
+  const calls: { key: string | null; to: string; subject: string; html: string }[] = [];
+  vi.stubEnv("RESEND_API_KEY", "re_test");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.stubGlobal("fetch", async (_: unknown, init: RequestInit) => {
+    calls.push({ key: new Headers(init.headers).get("idempotency-key"), ...JSON.parse(String(init.body)) });
+    return answer(init.signal ?? undefined, calls.length);
+  });
+  return calls;
+}
+const accepted = async () => Response.json({ id: "email_1" });
+const emailStatus = async (id: string) => (await getBooking(id))!.email_status;
+const forgetClaim = () => pool.query("update emails set claimed_at = now() - interval '10 minutes'");
+
+/** Open transactions with nothing running, seen from a connection outside the app's pool. */
+async function idleTransactions() {
+  const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  const { rows } = await db.query("select count(*)::int n from pg_stat_activity where datname = current_database() and state = 'idle in transaction'");
+  await db.end();
+  return rows[0].n as number;
+}
+
 const signed = (body: string) =>
   new Request("http://x", {
     method: "POST", body,
@@ -161,71 +203,125 @@ test("refund works once, and only for a confirmed booking", async () => {
   expect(await status(id)).toBe("refunded");
 });
 
-test("a failing mail service leaves the booking confirmed", async () => {
+test("an email Resend refuses is recorded as failed, and the booking stays confirmed", async () => {
   const id = await createBooking(stay(10, 12));
-  vi.stubEnv("RESEND_API_KEY", "re_test");
-  vi.stubGlobal("fetch", async () => Response.json({ name: "application_error", message: "down" }, { status: 500 }));
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  const res = await webhook(signedPaidEvent(id));
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-  vi.restoreAllMocks();
-  expect(res.status).toBe(200);
+  const calls = fakeResend(async () =>
+    Response.json({ statusCode: 422, name: "validation_error", message: "bad address" }, { status: 422 }));
+  for (let i = 0; i < 2; i++) expect((await webhook(signedPaidEvent(id, { eventId: "evt_1" }))).status).toBe(200);
+  expect(calls).toHaveLength(1);
   expect(await getBooking(id)).toMatchObject({ status: "confirmed", email_status: "failed" });
 });
 
 test("with a Resend key the email is sent once, in the guest's language", async () => {
   const id = await createBooking({ ...stay(10, 12), locale: "vi" });
-  const sent: { to: string; subject: string }[] = [];
-  vi.stubEnv("RESEND_API_KEY", "re_test");
-  vi.stubGlobal("fetch", async (_: unknown, init: RequestInit) => {
-    sent.push(JSON.parse(String(init.body)));
-    return Response.json({ id: "email_1" });
-  });
-  for (let i = 0; i < 3; i++) await webhook(signedPaidEvent(id, { eventId: "evt_1" }));
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-  expect(sent).toHaveLength(1);
-  expect(sent[0]).toMatchObject({ to: "test@example.com", subject: expect.stringContaining("Xác nhận đặt phòng") });
-  expect((await getBooking(id))!.email_status).toBe("sent");
+  const calls = fakeResend(accepted);
+  for (let i = 0; i < 3; i++) expect((await webhook(signedPaidEvent(id, { eventId: "evt_1" }))).status).toBe(200);
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatchObject({ to: "test@example.com", subject: expect.stringContaining("Xác nhận đặt phòng") });
+  expect(await emailStatus(id)).toBe("sent");
 });
 
-test("an email left unfinished by a crash is sent by the next delivery, once", async () => {
-  const id = await createBooking(stay(10, 12));
-  const keys: (string | null)[] = [];
-  let crash = true;
-  vi.stubEnv("RESEND_API_KEY", "re_test");
-  vi.stubGlobal("fetch", async (_: unknown, init: RequestInit) => {
-    keys.push(new Headers(init.headers).get("idempotency-key"));
-    if (crash) {
-      // The database connection dies while the mail service is answering.
-      crash = false;
-      const other = new pg.Client({ connectionString: process.env.DATABASE_URL });
-      await other.connect();
-      await other.query("select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and state = 'idle in transaction'");
-      await other.end();
-    }
-    return Response.json({ id: "email_1" });
-  });
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  const event = () => signedPaidEvent(id, { eventId: "evt_1" });
-  await expect(webhook(event())).rejects.toThrow(); // Stripe sees a 500 and delivers again
-  expect(await status(id)).toBe("confirmed");
-  await Promise.all([1, 2, 3].map(() => webhook(event())));
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-  vi.restoreAllMocks();
-  expect((await getBooking(id))!.email_status).toBe("sent");
-  // One call before the crash and one after. The shared key lets Resend drop the repeat.
-  expect(keys).toEqual([`confirmation-${id}`, `confirmation-${id}`]);
+test("a slow mail service holds no database connection and does not delay a refund", async () => {
+  const ids = [];
+  for (let i = 0; i < 5; i++) ids.push(await createBooking(stay(10, 12, "garden")));
+  const calls = fakeResend(async () => { await sleep(2000); return accepted(); });
+  const hooks = ids.map((id) => webhook(signedPaidEvent(id)));
+  await vi.waitFor(() => expect(calls).toHaveLength(5));
+
+  expect(await idleTransactions()).toBe(0);
+  const start = Date.now();
+  await pool.query("select 1");
+  expect(await refundBooking(ids[0])).toBe(true);
+  expect(Date.now() - start).toBeLessThan(1000);
+
+  expect((await Promise.all(hooks)).map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+  for (const id of ids) expect(await emailStatus(id)).toBe("sent");
 });
 
-test("a row stuck at pending is picked up by a repeated event", async () => {
+test("ten copies of one event at once send one email, and none says done before it is", async () => {
   const id = await createBooking(stay(10, 12));
-  await webhook(signedPaidEvent(id, { eventId: "evt_1" }));
-  await pool.query("update emails set status = 'pending'");
-  await webhook(signedPaidEvent(id, { eventId: "evt_1" }));
-  expect((await getBooking(id))!.email_status).toBe("simulated");
+  const calls = fakeResend(async () => { await sleep(500); return accepted(); });
+  const event = () => webhook(signedPaidEvent(id, { eventId: "evt_1" }));
+  const codes = (await Promise.all(Array.from({ length: 10 }, event))).map((r) => r.status).sort();
+  expect(codes).toEqual([200, ...Array(9).fill(503)]); // 503 makes Stripe ask again later
+  expect((await event()).status).toBe(200);
+  expect(calls).toHaveLength(1);
+  expect(await emailStatus(id)).toBe("sent");
+});
+
+test("no answer from Resend in time: not called refused, and tried again later with the same key", async () => {
+  const id = await createBooking(stay(10, 12));
+  const limit = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+    const c = new AbortController();
+    setTimeout(() => c.abort(new DOMException("too slow", "TimeoutError")), 50);
+    return c.signal;
+  });
+  const calls = fakeResend((signal, n) =>
+    n > 1 ? accepted() : new Promise((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason))));
+  const event = () => webhook(signedPaidEvent(id, { eventId: "evt_1" }));
+
+  expect((await event()).status).toBe(503);
+  expect(limit.mock.calls[0][0]).toBeLessThanOrEqual(30_000);
+  expect(await getBooking(id)).toMatchObject({ status: "confirmed", email_status: "pending" });
+  expect((await event()).status).toBe(503); // too soon: the first attempt may still arrive
+  expect(calls).toHaveLength(1);
+
+  await pool.query("update room_types set name_en = name_en || ' (new name)' where slug = 'attic'");
+  await forgetClaim();
+  expect((await event()).status).toBe(200);
+  await pool.query("update room_types set name_en = 'Attic Suite' where slug = 'attic'");
+  expect(calls[1]).toEqual(calls[0]); // Resend only drops a repeat when key and content are the same
+  expect(calls[0].key).toBe(`confirmation-${id}`);
+  expect(await emailStatus(id)).toBe("sent");
+});
+
+test("a server that stops before saving the result: the next delivery repeats the same email, once", async () => {
+  const id = await createBooking(stay(10, 12));
+  const calls = fakeResend(async () => { await sleep(500); return accepted(); }); // long enough for the copies to overlap
+  const query = pool.query.bind(pool) as (...args: unknown[]) => Promise<unknown>;
+  const stopped = vi.spyOn(pool, "query").mockImplementation(((...args: unknown[]) =>
+    String(args[0]).startsWith("update emails") ? Promise.reject(new Error("server stopped")) : query(...args)) as never);
+  const event = () => webhook(signedPaidEvent(id, { eventId: "evt_1" }));
+  await expect(event()).rejects.toThrow("server stopped"); // Stripe sees a 500 and delivers again
+  stopped.mockRestore();
+  expect(await getBooking(id)).toMatchObject({ status: "confirmed", email_status: "pending" });
+
+  await forgetClaim();
+  expect((await Promise.all([event(), event(), event()])).map((r) => r.status).sort()).toEqual([200, 503, 503]);
+  expect(calls).toHaveLength(2); // one before the stop, one after, with the same key so Resend drops the repeat
+  expect(calls[1]).toEqual(calls[0]);
+  expect(await emailStatus(id)).toBe("sent");
+});
+
+test("a server that stops before the email is written at all: the next delivery sends it", async () => {
+  const id = await createBooking(stay(10, 12));
+  await pool.query("select confirm_booking('evt_1', $1)", [id]);
+  await pool.query("update bookings set payment_ref = $2 where id = $1", [id, `sim_${id}`]);
+  const calls = fakeResend(accepted);
+  expect((await webhook(signedPaidEvent(id, { eventId: "evt_1" }))).status).toBe(200);
+  expect(calls).toHaveLength(1);
+  expect(await emailStatus(id)).toBe("sent");
+});
+
+test("Resend out of order (500): the email waits for the next delivery", async () => {
+  const id = await createBooking(stay(10, 12));
+  fakeResend(async (_, n) => (n > 1 ? accepted() : Response.json({ statusCode: 500, name: "application_error", message: "down" }, { status: 500 })));
+  expect((await webhook(signedPaidEvent(id, { eventId: "evt_1" }))).status).toBe(503);
+  expect(await emailStatus(id)).toBe("pending");
+  await forgetClaim();
+  expect((await webhook(signedPaidEvent(id, { eventId: "evt_1" }))).status).toBe(200);
+  expect(await emailStatus(id)).toBe("sent");
+});
+
+test("a slow refund holds no database connection, and a double click refunds once", async () => {
+  const id = await createBooking(stay(10, 12));
+  await webhook(signedPaidEvent(id));
+  refundDelay.ms = 800;
+  const both = [refundBooking(id), refundBooking(id)];
+  await sleep(300);
+  expect(await idleTransactions()).toBe(0);
+  expect((await Promise.all(both)).sort()).toEqual([false, true]);
+  expect(await status(id)).toBe("refunded");
 });
 
 test("ids that only look like UUIDs, and empty bodies, are refused without a crash", async () => {

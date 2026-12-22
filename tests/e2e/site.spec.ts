@@ -151,6 +151,57 @@ test("a page left open past the hold still picks up a late payment", async ({ pa
   await expect(page.getByRole("heading", { name: "Your room is booked" })).toBeVisible({ timeout: 30_000 });
 });
 
+test("the email button appears even when the email is written after the page says booked", async ({ page }) => {
+  const id = await hold(page, 115, 1);
+  await sql("update bookings set status = 'confirmed', payment_ref = 'sim_x' where id = $1", [id]);
+  await expect(page.getByRole("heading", { name: "Your room is booked" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("link", { name: "View confirmation email" })).toHaveCount(0);
+  await sql("insert into emails (booking_id, recipient, subject, html, status) values ($1, 'guest@example.com', 's', 'h', 'pending')", [id]);
+  await page.getByRole("link", { name: "View confirmation email" }).click({ timeout: 15_000 });
+  await expect(page.getByText("Sending to guest@example.com.")).toBeVisible();
+  await sql("update emails set status = 'sent' where booking_id = $1", [id]);
+  await expect(page.getByText("Sent to guest@example.com.")).toBeVisible({ timeout: 15_000 });
+});
+
+test("losing the connection while booking keeps the form and says so", async ({ page, context }) => {
+  await page.goto(`/vi/rooms/attic?in=${day(120)}&out=${day(121)}`);
+  await page.getByLabel("Số khách").selectOption("3");
+  await page.getByLabel("Email của bạn").fill("mang@example.com");
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Giữ phòng" }).click();
+  await expect(page.locator("form [role=alert]")).toContainText("Chưa giữ được phòng");
+  await expect(page.getByLabel("Email của bạn")).toHaveValue("mang@example.com");
+  await expect(page.getByLabel("Số khách")).toHaveValue("3");
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "Giữ phòng" }).click();
+  await page.waitForURL(/booking/);
+  await expect(page.getByRole("heading", { name: "Phòng đang được giữ cho bạn" })).toBeVisible();
+});
+
+test("losing the connection while saving a price keeps the edit and says so", async ({ page, context }) => {
+  await enter(page, "manager");
+  await page.goto("/en/admin/rooms");
+  const form = page.getByTestId("edit-garden");
+  await form.getByLabel("English description").fill("A new description.");
+  await context.setOffline(true);
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(form.getByRole("status")).toContainText("connection");
+  await expect(form.getByLabel("English description")).toHaveValue("A new description.");
+  await context.setOffline(false);
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(form.getByRole("status")).toHaveText("Changes saved.");
+});
+
+test("booking still works without JavaScript", async ({ browser }) => {
+  const page = await (await browser.newContext({ javaScriptEnabled: false, baseURL: "http://localhost:3101" })).newPage();
+  await page.goto(`/en/rooms/garden?in=${day(125)}&out=${day(126)}`);
+  await page.getByLabel("Your email").fill("nojs@example.com");
+  await page.getByRole("button", { name: "Hold this room" }).click();
+  await page.waitForURL(/booking/);
+  await expect(page.getByRole("heading", { name: "This room is held for you" })).toBeVisible();
+  await page.context().close();
+});
+
 test("odd addresses give a 404 or a notice, never a server error", async ({ page }) => {
   for (const id of ["-".repeat(36), "a".repeat(36)])
     for (const path of [`booking/${id}`, `booking/${id}/email`, `checkout/${id}`])

@@ -94,7 +94,7 @@ export async function createBooking(input: {
 /**
  * Handles a paid checkout. A crash can happen between any two steps. Stripe then gets no 200 and
  * sends the event again, and the repeat does the missing refund or email instead of stopping at
- * "duplicate". An email the mail service refused is recorded as failed and is not tried again.
+ * "duplicate". "email_pending" means the booking is safe but Stripe should ask again. An email the mail service refused is recorded as failed and is not tried again.
  */
 export async function handlePaid(eventId: string, bookingId: string, paymentRef: string) {
   const result = await tx(async (db) => {
@@ -108,7 +108,7 @@ export async function handlePaid(eventId: string, bookingId: string, paymentRef:
 
   const b = await getBooking(bookingId);
   if (b?.payment_ref === paymentRef) {
-    if (b.status === "confirmed") await sendConfirmation(b);
+    if (b.status === "confirmed" && !(await sendConfirmation(b))) return "email_pending";
     return result;
   }
   // This payment did not buy a room: the hold was gone, or the booking was already paid for.
@@ -120,12 +120,10 @@ export async function handlePaid(eventId: string, bookingId: string, paymentRef:
   return "needs_refund";
 }
 
-/** Manager refund. Check the role before calling this. */
-export const refundBooking = (id: string) =>
-  tx(async (db) => {
-    const { rows } = await db.query("select payment_ref from bookings where id = $1 and status = 'confirmed' for update", [id]);
-    if (!rows[0]?.payment_ref) return false;
-    await refundPayment(rows[0].payment_ref);
-    await db.query("update bookings set status = 'refunded' where id = $1", [id]);
-    return true;
-  });
+/** Manager refund. Check the role before calling this. No transaction is open while Stripe answers; a repeat gets the same refund. */
+export async function refundBooking(id: string) {
+  const { rows } = await pool.query("select payment_ref from bookings where id = $1 and status = 'confirmed'", [id]);
+  if (!rows[0]?.payment_ref) return false;
+  await refundPayment(rows[0].payment_ref);
+  return (await pool.query("update bookings set status = 'refunded' where id = $1 and status = 'confirmed'", [id])).rowCount === 1;
+}

@@ -67,7 +67,7 @@
     "note": "Phòng được giữ 35 phút để bạn trả tiền. Chưa trừ tiền ở bước này.",
     "SOLD_OUT": "Vừa hết phòng loại này cho ngày bạn chọn. Hãy đổi ngày hoặc xem loại phòng khác.",
     "INVALID": "Có thông tin chưa đúng. Kiểm tra lại ngày, số khách và email.",
-    "ERROR": "Chưa giữ được phòng. Hãy thử lại sau ít phút."
+    "ERROR": "Chưa giữ được phòng. Kiểm tra mạng rồi thử lại sau ít phút."
   },
   "booking": {
     "title": "Đơn đặt phòng",
@@ -245,6 +245,7 @@
     "save": "Lưu thay đổi",
     "saving": "Đang lưu",
     "saved": "Đã lưu thay đổi.",
+    "saveOffline": "Mất kết nối nên có thể chưa lưu được. Nội dung bạn sửa vẫn còn, hãy thử lại.",
     "saveFailed": "Chưa lưu được. Điền đủ các ô, giá từ 10.000 đ tới 100.000.000 đ."
   }
 }
