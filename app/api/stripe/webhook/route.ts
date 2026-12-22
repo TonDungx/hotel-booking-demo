@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { handlePaid, isUuid } from "@/lib/booking";
+import { handlePaid, isUuid, syncRefund } from "@/lib/booking";
 import { webhookSecret } from "@/lib/payments";
 
 export async function POST(req: Request) {
@@ -13,6 +13,11 @@ export async function POST(req: Request) {
   }
 
   if (!event?.type) return Response.json({ error: "not an event" }, { status: 400 });
+  if (event.type === "refund.failed" || event.type === "refund.updated" || event.type === "refund.created") {
+    const paid = event.data.object.payment_intent;
+    if (paid) await syncRefund(typeof paid === "string" ? paid : paid.id);
+    return Response.json({ result: "refund_checked" });
+  }
   if (event.type !== "checkout.session.completed") return Response.json({ result: "ignored" });
   const s = event.data.object;
   const bookingId = s.metadata?.booking_id;

@@ -10,5 +10,5 @@ export async function POST(req: Request) {
   if (!isUuid(bookingId))
     return Response.json({ error: "bookingId is required" }, { status: 400 });
   const status = await refundBooking(bookingId);
-  return Response.json({ status }, { status: status === "busy" || status === "not_confirmed" ? 409 : 200 });
+  return Response.json({ status }, { status: status.endsWith("refunded") ? 200 : 409 });
 }

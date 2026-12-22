@@ -234,6 +234,37 @@ test("a receptionist sends a refused email again", async ({ page }) => {
   await expect(row.getByRole("alert")).toContainText("Wait 2 minutes");
 });
 
+test("the server stopped before the email was written: staff can send it", async ({ page }) => {
+  const id = await hold(page, 161, 1);
+  await send(page, signedPaidEvent(id));
+  await sql("delete from emails where booking_id = $1", [id]);
+  await enter(page, "receptionist");
+  await page.goto("/en/admin/bookings");
+  const row = page.locator(`[data-id="${id}"]`);
+  await expect(row).toContainText("Not sent yet");
+  await row.getByRole("button", { name: "Send again" }).click();
+  await expect(row).toContainText("Simulated");
+  await expect(row.getByRole("button")).toHaveCount(0);
+  await expect(page.getByText("Not sent yet")).toHaveCount(0); // the sample stays never had an email
+});
+
+test("the bank rejected a refund: the guest is told, and a manager refunds again", async ({ page }) => {
+  const id = await hold(page, 50, 1);
+  await send(page, signedPaidEvent(id));
+  await sql("update bookings set status = 'refund_failed' where id = $1", [id]);
+  await page.goto(`/en/booking/${id}`);
+  await expect(page.getByRole("heading", { name: "Your refund did not reach you" })).toBeVisible();
+
+  await enter(page, "manager");
+  await page.goto("/en/admin/bookings");
+  const row = page.locator("tbody tr").first(); // ahead of later stays
+  await expect(row).toHaveAttribute("data-id", id);
+  await expect(row).toContainText("Refund failed");
+  page.on("dialog", (d) => d.accept());
+  await row.getByRole("button", { name: "Refund again" }).click();
+  await expect(page.locator(`[data-id="${id}"]`)).toContainText("Refunded");
+});
+
 test("a manager presses refund after a colleague already did", async ({ page }) => {
   const id = await hold(page, 158, 1);
   await send(page, signedPaidEvent(id));

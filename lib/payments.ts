@@ -47,10 +47,12 @@ export async function createCheckout(b: Booking, client?: Stripe): Promise<strin
 }
 
 /** Whether Stripe has already given the whole payment back. Failed and cancelled refunds do not count. */
-async function isRefunded(ref: string, client: Stripe) {
+export async function isRefunded(ref: string, client?: Stripe) {
+  if (ref.startsWith("sim_")) return true; // no money moved, so nothing can come back
+  const s = client ?? stripe();
   const [payment, refunds] = await Promise.all([
-    client.paymentIntents.retrieve(ref),
-    client.refunds.list({ payment_intent: ref, limit: 100 }),
+    s.paymentIntents.retrieve(ref),
+    s.refunds.list({ payment_intent: ref, limit: 100 }),
   ]);
   const back = refunds.data
     .filter((r) => r.status !== "failed" && r.status !== "canceled")
@@ -84,6 +86,9 @@ export async function refundPayment(ref: string, client?: Stripe) {
   };
   if ((await refund(`refund-${ref}`)) && !(await isRefunded(ref, s))) await refund(`refund-${ref}-${crypto.randomUUID()}`);
 }
+
+/** Stripe will not refund this payment, however often it is asked: it is disputed, for example. */
+export const isRefundRefused = (e: unknown) => e instanceof Stripe.errors.StripeInvalidRequestError;
 
 /** Someone else's refund of the same payment is running at this moment. */
 export const isRefundBusy = (e: unknown) =>

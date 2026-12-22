@@ -6,7 +6,7 @@ import { asUser } from "@/lib/db";
 import { fill, money, showDate } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
 
-const statuses = ["hold", "confirmed", "refunded", "expired", "cancelled"] as const;
+const statuses = ["hold", "confirmed", "refund_failed", "refunded", "expired", "cancelled"] as const;
 
 export default async function Bookings({ params, searchParams }: PageProps<"/[locale]/admin/bookings">) {
   const { locale } = await params;
@@ -17,12 +17,13 @@ export default async function Bookings({ params, searchParams }: PageProps<"/[lo
 
   // ponytail: newest 100, add paging when a demo hotel needs more
   const { rows } = await asUser(staff.userId, (db) =>
-    db.query<Booking & { total: number }>(
+    db.query<Booking & { total: number; sample: boolean }>(
       `select *, count(*) over () as total from (
          select b.id, b.guest_email, b.check_in, b.check_out, b.total_vnd, r.number, e.status as email_status,
+           b.payment_ref like 'sim_seed%' as sample,
            case when b.status = 'hold' and b.expires_at < now() then 'expired' else b.status end as status
          from bookings b join rooms r on r.id = b.room_id left join emails e on e.booking_id = b.id
-       ) x where $1::text is null or status = $1 order by check_in desc, number limit 100`,
+       ) x where $1::text is null or status = $1 order by (status = 'refund_failed') desc, check_in desc, number limit 100`,
       [status ?? null],
     ),
   );
@@ -57,15 +58,17 @@ export default async function Bookings({ params, searchParams }: PageProps<"/[lo
                 <td className="font-semibold md:whitespace-nowrap">{t.status[b.status]}</td>
                 <td className="text-moss max-md:empty:hidden">
                   {b.email_status && t.emailStatus[b.email_status as keyof typeof t.emailStatus]}
-                  {b.status === "confirmed" && (b.email_status === "failed" || b.email_status === "pending") && (
+                  {/* No email at all: the server stopped right after confirming. Sample stays never had one. */}
+                  {b.status === "confirmed" && !b.sample && !b.email_status && t.emailStatus.missing}
+                  {b.status === "confirmed" && !b.sample && [null, "failed", "pending"].includes(b.email_status) && (
                     <ActionButton url="/api/admin/email" id={b.id} label={t.resend} busy={t.resending} messages={t.resendResult} />
                   )}
                 </td>
                 {staff.role === "manager" && (
                   <td className="max-md:empty:hidden">
-                    {b.status === "confirmed" && (
-                      <ActionButton url="/api/admin/refund" id={b.id} label={t.refund} busy={t.refunding} messages={t.refundResult}
-                        confirm={fill(t.refundConfirm, { price: money(b.total_vnd, locale), guest: b.guest_email, number: b.number })} />
+                    {(b.status === "confirmed" || b.status === "refund_failed") && (
+                      <ActionButton url="/api/admin/refund" id={b.id} label={b.status === "confirmed" ? t.refund : t.refundAgain} busy={t.refunding} messages={t.refundResult}
+                        confirm={fill(b.status === "confirmed" ? t.refundConfirm : t.refundAgainConfirm, { price: money(b.total_vnd, locale), guest: b.guest_email, number: b.number })} />
                     )}
                   </td>
                 )}

@@ -22,7 +22,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const status = b.status === "hold" && b.expires_at < new Date() ? "expired" : b.status;
   const price = money(b.total_vnd, locale);
   const email = b.email_status && b.email_status !== "cancelled";
-  const over = status === "expired" || status === "cancelled" || status === "refunded";
+  const over = status === "expired" || status === "cancelled" || status === "refunded" || status === "refund_failed";
 
   return (
     <div className="wrap grid gap-x-16 gap-y-10 pt-12 lg:grid-cols-[1.1fr_1fr]" data-status={status}>

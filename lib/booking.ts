@@ -3,7 +3,7 @@ import type { Locale } from "./i18n";
 import { validStay } from "./dates";
 import { pool, tx } from "./db";
 import { sendConfirmation } from "./email";
-import { createCheckout, isRefundBusy, refundPayment } from "./payments";
+import { createCheckout, isRefundBusy, isRefunded, isRefundRefused, refundPayment } from "./payments";
 
 export type RoomType = {
   id: number; slug: string; name_vi: string; name_en: string; max_guests: number; price_vnd: number;
@@ -11,7 +11,7 @@ export type RoomType = {
 };
 export type Booking = {
   id: string; guest_email: string; check_in: string; check_out: string; total_vnd: number;
-  status: "hold" | "confirmed" | "expired" | "cancelled" | "refunded"; expires_at: Date; created_at: Date;
+  status: "hold" | "confirmed" | "expired" | "cancelled" | "refunded" | "refund_failed"; expires_at: Date; created_at: Date;
   guests: number; locale: Locale; checkout_url: string | null; payment_ref: string | null;
   number: string; slug: string; name_vi: string; name_en: string; email_status: string | null;
 };
@@ -149,24 +149,43 @@ export async function handlePaid(eventId: string, bookingId: string, paymentRef:
     "update bookings set status = 'refunded', payment_ref = $2 where id = $1 and status in ('expired','cancelled')",
     [bookingId, paymentRef],
   );
+  await syncRefund(paymentRef);
   return "needs_refund";
 }
 
+/**
+ * Makes a refunded booking agree with Stripe. A bank can reject a refund Stripe already accepted.
+ * Events can repeat or arrive out of order, so what counts is Stripe's present answer, read again
+ * until it matches what is stored.
+ */
+export async function syncRefund(paymentRef: string) {
+  for (;;) {
+    const { rows } = await pool.query("select status from bookings where payment_ref = $1 and status in ('refunded','refund_failed')", [paymentRef]);
+    if (!rows[0]) return;
+    const now = (await isRefunded(paymentRef)) ? "refunded" : "refund_failed";
+    if (rows[0].status === now) return;
+    await pool.query("update bookings set status = $3 where payment_ref = $1 and status = $2", [paymentRef, rows[0].status, now]);
+  }
+}
+
 /** Manager refund. Check the role before calling this. No transaction is open while Stripe answers. */
-export async function refundBooking(id: string): Promise<"refunded" | "already_refunded" | "busy" | "not_confirmed"> {
+export async function refundBooking(id: string): Promise<"refunded" | "already_refunded" | "busy" | "refused" | "not_confirmed"> {
   const b = (await pool.query("select status, payment_ref from bookings where id = $1", [id])).rows[0];
   if (b?.status === "refunded") return "already_refunded";
-  if (b?.status !== "confirmed" || !b.payment_ref) return "not_confirmed";
+  if ((b?.status !== "confirmed" && b?.status !== "refund_failed") || !b.payment_ref) return "not_confirmed";
   try {
     await refundPayment(b.payment_ref);
   } catch (e) {
     if (isRefundBusy(e)) return "busy";
+    if (isRefundRefused(e)) return "refused";
     throw e;
   }
-  return tx(async (db) => {
-    const done = await db.query("update bookings set status = 'refunded' where id = $1 and status = 'confirmed'", [id]);
+  const result = await tx(async (db) => {
+    const done = await db.query("update bookings set status = 'refunded' where id = $1 and status in ('confirmed','refund_failed')", [id]);
     // A second statement, so it also sees an email that was claimed while the first one waited.
     await db.query("update emails set status = 'cancelled' where booking_id = $1 and status = 'pending'", [id]);
     return done.rowCount ? "refunded" : "already_refunded";
   });
+  await syncRefund(b.payment_ref); // in case it was rejected before the booking was marked
+  return result;
 }

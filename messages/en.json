@@ -86,6 +86,8 @@
     "cancelledText": "The payment page could not be opened, so the room was released. You have not been charged.",
     "refunded": "This booking was refunded",
     "refundedText": "The full {price} went back to the payment method you used.",
+    "refund_failed": "Your refund did not reach you",
+    "refund_failedText": "Your bank sent the {price} refund back, so you have not received it. The hotel still has to return this money to you.",
     "again": "Choose another room",
     "viewEmail": "View confirmation email",
     "code": "Booking code",
@@ -220,6 +222,7 @@
       "confirmed": "Confirmed",
       "expired": "Hold expired",
       "cancelled": "Not completed",
+      "refund_failed": "Refund failed",
       "refunded": "Refunded"
     },
     "guest": "Guest",
@@ -232,19 +235,23 @@
       "simulated": "Simulated",
       "failed": "Failed",
       "pending": "Sending",
+      "missing": "Not sent yet",
       "cancelled": "Not sent"
     },
     "resend": "Send again",
     "resending": "Sending again",
     "resendResult": {
       "pending": "We cannot tell yet whether the email went out. Wait 2 minutes and try again.",
-      "failed": "Not sent. Check the guest's email address and the Resend settings.",
+      "failed": "Resend refused this email. Tell the guest another way, or ask whoever runs the site to check the Resend settings.",
       "not_confirmed": "This booking is no longer confirmed, so no email is sent."
     },
     "refund": "Refund",
     "refundConfirm": "Refund {price} to {guest} and release room {number}?",
+    "refundAgain": "Refund again",
+    "refundAgainConfirm": "The bank sent the last refund back. Refund {price} to {guest} again?",
     "refundResult": {
       "busy": "This booking is being refunded right now. Reload in a few seconds to see the result.",
+      "refused": "Stripe refused this refund. Look up the reason in the Stripe dashboard and pay the guest back another way.",
       "already_refunded": "This booking was already refunded.",
       "not_confirmed": "Only a confirmed booking can be refunded. Reload to see its current status.",
       "failed": "We cannot tell whether the refund went through. Press again: the guest is never refunded twice."

@@ -86,6 +86,8 @@
     "cancelledText": "Không mở được trang thanh toán nên phòng đã được nhả. Bạn chưa bị trừ tiền.",
     "refunded": "Đơn đã được hoàn tiền",
     "refundedText": "Toàn bộ {price} đã được hoàn về phương thức bạn đã dùng.",
+    "refund_failed": "Khoản hoàn tiền chưa tới bạn",
+    "refund_failedText": "Ngân hàng đã trả lại khoản hoàn {price}, nên bạn chưa nhận được tiền. Khách sạn cần hoàn lại cho bạn.",
     "again": "Chọn phòng khác",
     "viewEmail": "Xem email xác nhận",
     "code": "Mã đơn",
@@ -220,6 +222,7 @@
       "confirmed": "Đã xác nhận",
       "expired": "Hết giờ giữ",
       "cancelled": "Không hoàn tất",
+      "refund_failed": "Hoàn tiền lỗi",
       "refunded": "Đã hoàn tiền"
     },
     "guest": "Khách",
@@ -232,19 +235,23 @@
       "simulated": "Giả lập (simulated)",
       "failed": "Gửi lỗi",
       "pending": "Đang gửi",
+      "missing": "Chưa gửi",
       "cancelled": "Không gửi"
     },
     "resend": "Gửi lại",
     "resending": "Đang gửi lại",
     "resendResult": {
       "pending": "Chưa rõ email đã gửi được chưa. Hãy chờ 2 phút rồi thử lại.",
-      "failed": "Chưa gửi được. Kiểm tra địa chỉ email của khách và cài đặt Resend.",
+      "failed": "Resend từ chối email này. Hãy báo cho khách theo cách khác, hoặc nhờ người quản lý trang web kiểm tra cài đặt Resend.",
       "not_confirmed": "Đơn này không còn ở trạng thái đã xác nhận nên không gửi email."
     },
     "refund": "Hoàn tiền",
     "refundConfirm": "Hoàn {price} cho {guest} và nhả phòng {number}?",
+    "refundAgain": "Hoàn lại",
+    "refundAgainConfirm": "Ngân hàng đã trả lại khoản hoàn trước. Hoàn lại {price} cho {guest}?",
     "refundResult": {
       "busy": "Đơn này đang được hoàn tiền. Tải lại trang sau ít giây để xem kết quả.",
+      "refused": "Stripe từ chối khoản hoàn này. Hãy xem lý do trong trang quản trị Stripe và trả tiền cho khách theo cách khác.",
       "already_refunded": "Đơn này đã được hoàn tiền trước đó.",
       "not_confirmed": "Chỉ hoàn được tiền cho đơn đã xác nhận. Tải lại trang để xem trạng thái mới.",
       "failed": "Chưa rõ tiền đã được hoàn hay chưa. Hãy bấm lại: khách không bị hoàn hai lần."

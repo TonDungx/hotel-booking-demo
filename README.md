@@ -37,6 +37,7 @@ Stripe webhook    -> signature check
 - **One email per booking.** A delivery claims the email and saves the claim before it calls Resend, so no database connection or lock is held while Resend answers. Other copies of the event get a 503 until the email is done, which makes Stripe deliver again later. The call may take 15 seconds; a claim older than 2 minutes is taken over by the next delivery.
 - **No answer is not a refusal.** After a timeout or a Resend outage the email stays "Sending" and is repeated with the same content and idempotency key, which Resend honours for 24 hours. A repeat later than that could send a second email. An email Resend refuses is marked "Failed". Staff can send either kind again from the bookings list. If the booking is refunded first, the email is cancelled.
 - **Stripe decides what is refunded.** Stripe repeats its first answer to an idempotency key, a 500 included, and forgets the key after a day or more. So the server reads the payment's refunds from Stripe before each attempt, and again after an unclear answer. If the money is already back, the booking just catches up. If Stripe only repeats an old answer that led to no refund, the server asks again with a new key; Stripe never refunds more than is left of a payment.
+- **A refund can still fail later.** A bank may send back a refund that Stripe already accepted. Stripe then sends `refund.failed` or `refund.updated`. The server takes that only as a signal and reads the refunds from Stripe, so repeated or late events do no harm. The booking becomes "Refund failed", the room stays free for others, and a manager can refund again.
 - **The same form gives the same hold.** The form makes a random key, and a unique index stores a hash of the key and the details entered. If the connection drops after the room was held, pressing the button again opens that booking instead of holding a second room.
 - **A few unpaid holds per address.** One internet address can have 5 rooms waiting for payment at a time. Paying, or running out of time, frees a place. Only a keyed hash of the address is stored.
 - **Prices come from the database.** The form never sends an amount that the server uses. VND has no decimals, so amounts are not multiplied by 100.
@@ -79,7 +80,7 @@ Simulated versions of Stripe, Resend and Supabase Auth refuse to run in a produc
 1. Run the files in `supabase/migrations` in order, then `select reset_demo();`.
 2. Create the staff users in Supabase Auth and add their ids to the `staff` table with the role `reception` or `manager`.
 3. Point `DATABASE_URL` at the Supabase connection string and fill in the other keys.
-4. Send `checkout.session.completed` to `/api/stripe/webhook`.
+4. Send the events `checkout.session.completed`, `refund.created`, `refund.updated` and `refund.failed` to `/api/stripe/webhook`.
 5. `vercel.json` calls `/api/cron/reset` once a day to restore the sample data. Set `CRON_SECRET`.
 
 ## Tests
@@ -96,8 +97,8 @@ Results on 23 December 2026, on a Windows 11 laptop with 16 GB of RAM:
 
 | Check | Result |
 |---|---|
-| Vitest | 42 of 42 passed |
-| Playwright, production build, Chrome | 21 of 21 passed |
+| Vitest | 48 of 48 passed |
+| Playwright, production build, Chrome | 23 of 23 passed |
 | 20 guests race for the last room, 10 rounds | 1 booking and 19 "sold out" every round |
 | Same webhook event three times | 1 booking, 1 email |
 | Lighthouse mobile performance, 3 runs per page | Home 100, 100, 98. Rooms 100, 100, 99. Room detail 100, 100, 99 |
@@ -115,7 +116,11 @@ npx lighthouse@13.9.1 http://localhost:3101/vi --chrome-flags="--headless=new" -
 - Not yet run against live Stripe, Resend, Supabase or Sentry accounts.
 - The hold limit reads `x-forwarded-for`, which Vercel overwrites so that visitors cannot fake it. Behind another proxy, make sure it does the same. Someone with many addresses can still get around the limit; a CAPTCHA would be the next step.
 - Guests who share one address, such as an office, share its 5 unpaid holds.
+- Protection against holding two rooms by pressing twice needs JavaScript, and HTTPS or localhost. Without them the form still works, but sending it again holds another room.
 - Refunds made in the Stripe dashboard are not picked up until a manager presses "Refund" on the booking.
+- If Stripe refuses a refund, staff have to pay the guest back another way. The booking cannot be marked as settled by hand.
+- If a guest pays twice for one booking, the extra payment is refunded automatically. If the bank rejects that refund, only the Stripe dashboard shows it.
+- A confirmation email sent again after more than 24 hours without a clear answer from Resend could arrive twice.
 - The bookings list shows the latest 100.
 
 ## Photos
