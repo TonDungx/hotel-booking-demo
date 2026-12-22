@@ -96,7 +96,7 @@ Results on 22 December 2026, on a Windows 11 laptop with 16 GB of RAM:
 | Playwright, production build, Chrome | 13 of 13 passed |
 | 20 guests race for the last room, 10 rounds | 1 booking and 19 "sold out" every round |
 | Same webhook event three times | 1 booking, 1 email |
-| Lighthouse mobile performance, 3 runs per page | Home 97, 100, 100. Rooms 100, 99, 100. Room detail 100, 99, 96 |
+| Lighthouse mobile performance, 3 runs per page | Home 100, 100, 100. Rooms 99, 99, 99. Room detail 100, 99, 100 |
 
 The browser test pays through the simulated checkout. Paying with a Stripe test card has not been run, because it needs a Stripe account.
 
