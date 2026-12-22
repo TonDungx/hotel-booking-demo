@@ -33,7 +33,8 @@ Stripe webhook    -> signature check
 - **The database prevents double booking.** An `EXCLUDE` constraint on room and date range rejects overlaps, whatever the application code does. Checking out and checking in on the same day is allowed.
 - **Holds take turns.** Concurrent inserts against an exclusion constraint can deadlock. With 20 simultaneous guests, some rounds took 17 to 19 seconds and most guests got a deadlock error. An advisory lock inside `create_hold()` removes that; the test runs ten rounds.
 - **Only the webhook confirms.** The thank-you page reads the status. Opening its address does nothing.
-- **A repeated webhook finishes the job.** If the server stopped between confirming and emailing, or a refund call failed, the next delivery of the same event does the missing step.
+- **A repeated webhook finishes the job.** If the server stopped between confirming and emailing, or a refund call failed, Stripe gets no success answer and delivers the event again. That delivery does the missing step. If Resend refuses an email, the booking stays confirmed, the failure shows in the admin panel, and the email is not tried again.
+- **One email per booking.** Copies of the same event wait for each other on a locked row. If the server stops after Resend accepted the email but before that is saved, the repeat uses the same idempotency key, which Resend honours for 24 hours. A repeat later than that could send a second email.
 - **Prices come from the database.** The form never sends an amount that the server uses. VND has no decimals, so amounts are not multiplied by 100.
 - **Roles are enforced twice.** Admin pages and APIs check the role, and staff queries run as the Supabase `authenticated` role, so row level security applies to them as well. No role can write to bookings directly.
 - **Expired holds need no cron.** They are released when the next guest asks for a room.
@@ -91,8 +92,8 @@ Results on 22 December 2026, on a Windows 11 laptop with 16 GB of RAM:
 
 | Check | Result |
 |---|---|
-| Vitest | 21 of 21 passed |
-| Playwright, production build, Chrome | 9 of 9 passed |
+| Vitest | 25 of 25 passed |
+| Playwright, production build, Chrome | 13 of 13 passed |
 | 20 guests race for the last room, 10 rounds | 1 booking and 19 "sold out" every round |
 | Same webhook event three times | 1 booking, 1 email |
 | Lighthouse mobile performance, 3 runs per page | Home 97, 100, 100. Rooms 100, 99, 100. Room detail 100, 99, 96 |

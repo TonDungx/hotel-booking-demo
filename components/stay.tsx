@@ -6,8 +6,8 @@ import type { Dict } from "@/lib/i18n";
 
 export type Stay = { checkIn: string; checkOut: string; guests: number };
 
-/** Dates, guests and live availability, shared by the key board and the booking form. */
-export function useStay(initial: Stay, initialRooms: BoardRoom[]) {
+/** Dates, guests and live availability, shared by the key board and the booking form. Reads availability again when reloadOn changes. */
+export function useStay(initial: Stay, initialRooms: BoardRoom[], reloadOn?: unknown) {
   const [stay, setStay] = useState(initial);
   const [rooms, setRooms] = useState(initialRooms);
   const [failed, setFailed] = useState(false);
@@ -27,7 +27,7 @@ export function useStay(initial: Stay, initialRooms: BoardRoom[]) {
       .then((r) => { setRooms(r); setFailed(false); })
       .catch(() => { if (!stop.signal.aborted) setFailed(true); });
     return () => stop.abort();
-  }, [checkIn, checkOut, valid]);
+  }, [checkIn, checkOut, valid, reloadOn]);
 
   return { stay, setStay, rooms, valid, failed };
 }

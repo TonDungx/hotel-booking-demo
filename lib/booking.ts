@@ -22,11 +22,17 @@ export class BookingError extends Error {
   }
 }
 
+/** Anything else would make PostgreSQL throw on the uuid column. */
+export const isUuid = (v: unknown): v is string =>
+  typeof v === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v);
+
 export const listTypes = async () =>
   (await pool.query<RoomType>("select * from room_types order by price_vnd")).rows;
 
 export const getType = async (slug: string) =>
-  (await pool.query<RoomType>("select * from room_types where slug = $1", [slug])).rows[0];
+  /^[a-z-]+$/.test(slug)
+    ? (await pool.query<RoomType>("select * from room_types where slug = $1", [slug])).rows[0]
+    : undefined;
 
 /** Every room and whether it is free for the whole stay. */
 export const roomBoard = async (checkIn: string, checkOut: string) =>
@@ -43,7 +49,7 @@ export const roomBoard = async (checkIn: string, checkOut: string) =>
   ).rows;
 
 export const getBooking = async (id: string) => {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return undefined;
+  if (!isUuid(id)) return undefined;
   return (
     await pool.query<Booking>(
       `select b.*, r.number, t.slug, t.name_vi, t.name_en, e.status as email_status
@@ -64,7 +70,7 @@ export async function createBooking(input: {
   if (
     !type || !validStay(input.checkIn, input.checkOut) ||
     !Number.isInteger(input.guests) || input.guests < 1 || input.guests > type.max_guests ||
-    email.length > 254 || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email)
+    email.length > 254 || !/^[^\s@<>"\x00-\x1f]+@[^\s@<>"\x00-\x1f]+\.[^\s@<>"\x00-\x1f]+$/.test(email)
   ) throw new BookingError("INVALID");
 
   const id = await tx(async (db) => {
@@ -86,8 +92,9 @@ export async function createBooking(input: {
 }
 
 /**
- * Handles a paid checkout. Stripe repeats events, and a crash can happen between any two steps, so
- * a repeat finishes whatever is missing instead of stopping at "duplicate".
+ * Handles a paid checkout. A crash can happen between any two steps. Stripe then gets no 200 and
+ * sends the event again, and the repeat does the missing refund or email instead of stopping at
+ * "duplicate". An email the mail service refused is recorded as failed and is not tried again.
  */
 export async function handlePaid(eventId: string, bookingId: string, paymentRef: string) {
   const result = await tx(async (db) => {

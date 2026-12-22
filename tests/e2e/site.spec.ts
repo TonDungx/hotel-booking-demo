@@ -1,9 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
+import pg from "pg";
 import { addDays, today } from "../../lib/dates";
 import { signedPaidEvent } from "../../lib/payments";
 
 // Seeded stays end within about 45 days, so later dates are always free.
 const day = (n: number) => addDays(today(), n);
+
+async function sql(text: string, values: unknown[]) {
+  const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL ?? "postgresql://postgres:demo@127.0.0.1:55432/hotel_test" });
+  await db.connect();
+  try {
+    return await db.query(text, values);
+  } finally {
+    await db.end();
+  }
+}
 
 async function hold(page: Page, from: number, nights: number, slug = "garden") {
   await page.goto(`/en/rooms/${slug}?in=${day(from)}&out=${day(from + nights)}&guests=2`);
@@ -105,6 +116,71 @@ test("only a manager can refund, even when the API is called directly", async ({
   expect((await refund()).status()).toBe(409);
   await page.goto(`/en/booking/${id}`);
   await expect(page.getByRole("heading", { name: "This booking was refunded" })).toBeVisible();
+});
+
+test("sold out while the form is open: the form keeps its data and shows no rooms left", async ({ page }) => {
+  await page.goto(`/vi/rooms/attic?in=${day(100)}&out=${day(102)}`);
+  await page.getByLabel("Số khách").selectOption("3");
+  await page.getByLabel("Email của bạn").fill("cham@example.com");
+  await expect(page.getByTestId("free")).toHaveText("Còn 2 phòng");
+  for (let i = 0; i < 2; i++)
+    await sql("select create_hold((select id from room_types where slug = 'attic'), $1, $2, 'nhanh@example.com')", [day(100), day(102)]);
+
+  await page.getByRole("button", { name: "Giữ phòng" }).click();
+  await expect(page.locator("form [role=alert]")).toContainText("Vừa hết phòng");
+  await expect(page.getByLabel("Email của bạn")).toHaveValue("cham@example.com");
+  await expect(page.getByLabel("Số khách")).toHaveValue("3");
+  await expect(page.getByTestId("free")).toHaveText("Hết phòng cho ngày này");
+
+  // Another date works straight away, and the server gets the three guests the form shows.
+  await page.getByLabel("Trả phòng").fill(day(105));
+  await page.getByLabel("Nhận phòng").fill(day(103));
+  await expect(page.locator("form [role=alert]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Giữ phòng" }).click();
+  await page.waitForURL(/booking/);
+  const { rows } = await sql("select guests, guest_email from bookings where id = $1", [page.url().split("/").pop()]);
+  expect(rows[0]).toEqual({ guests: 3, guest_email: "cham@example.com" });
+});
+
+test("a page left open past the hold still picks up a late payment", async ({ page }) => {
+  const id = await hold(page, 110, 1);
+  await sql("update bookings set expires_at = now() where id = $1", [id]);
+  await expect(page.getByRole("heading", { name: "The hold ran out" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("You have not been charged")).toHaveCount(0);
+  await send(page, signedPaidEvent(id));
+  await expect(page.getByRole("heading", { name: "Your room is booked" })).toBeVisible({ timeout: 30_000 });
+});
+
+test("odd addresses give a 404 or a notice, never a server error", async ({ page }) => {
+  for (const id of ["-".repeat(36), "a".repeat(36)])
+    for (const path of [`booking/${id}`, `booking/${id}/email`, `checkout/${id}`])
+      expect((await page.request.get(`/en/${path}`)).status(), path).toBe(404);
+  expect((await page.request.get("/en/rooms/%00")).status()).toBe(404);
+
+  await page.goto(`/en/rooms?in=${day(-5)}&out=${day(-4)}`);
+  await expect(page.getByTestId("replaced")).toBeVisible();
+  await page.goto(`/en/rooms/garden?in=${day(-5)}&out=${day(-4)}`);
+  await expect(page.getByTestId("replaced")).toBeVisible();
+  await page.goto(`/en/rooms/garden?in=${day(60)}&out=${day(61)}&guests=4`);
+  await expect(page.getByTestId("too-many")).toContainText("2 guests");
+  await page.goto(`/en/rooms/garden?in=${day(60)}&out=${day(61)}&guests=2`);
+  await expect(page.getByTestId("too-many")).toHaveCount(0);
+  await expect(page.getByTestId("replaced")).toHaveCount(0);
+
+  await enter(page, "receptionist");
+  for (const week of ["9999-12-31", "0000-01-01", "0001-01-01"])
+    expect((await page.request.get(`/en/admin?week=${week}`)).status(), week).toBe(200);
+});
+
+test("a manager who enters a bad price keeps the rest of the edit", async ({ page }) => {
+  await enter(page, "manager");
+  await page.goto("/en/admin/rooms");
+  const form = page.getByTestId("edit-family");
+  await form.getByLabel("English name").fill("Bigger Family Room");
+  await form.getByLabel("Vietnamese name").fill("   "); // passes the browser check, refused by the server
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(form.getByRole("status")).toContainText("Not saved");
+  await expect(form.getByLabel("English name")).toHaveValue("Bigger Family Room");
 });
 
 test("a manager changes a price and guests see it; a receptionist cannot", async ({ page }) => {

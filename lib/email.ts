@@ -2,7 +2,7 @@ import { Resend } from "resend";
 import type { Booking } from "./booking";
 import { appUrl, requireSimulation } from "./config";
 import { nightsBetween } from "./dates";
-import { pool } from "./db";
+import { tx } from "./db";
 import { fill, money, pick, showDate } from "./format";
 import { getDict } from "./i18n";
 
@@ -31,12 +31,19 @@ export function confirmationEmail(b: Booking) {
   return { subject: fill(t.subject, { date: showDate(b.check_in, b.locale) }), html };
 }
 
-/** Sends one confirmation per booking. Never throws: a mail problem must not undo a paid booking. */
-export async function sendConfirmation(b: Booking) {
-  try {
+/**
+ * Sends one confirmation per booking. The email row stays locked while the mail service answers, so
+ * the same event delivered twice at once waits here and then finds the email done. If the server
+ * stops halfway the row is not saved, and the next delivery sends the email.
+ * A refusal from the mail service is recorded and never undoes the booking. Only a database problem
+ * throws, which makes Stripe deliver the event again.
+ */
+export const sendConfirmation = (b: Booking) =>
+  tx(async (db) => {
     const { subject, html } = confirmationEmail(b);
-    const claim = await pool.query(
-      "insert into emails (booking_id, recipient, subject, html) values ($1, $2, $3, $4) on conflict do nothing",
+    const claim = await db.query(
+      `insert into emails (booking_id, recipient, subject, html) values ($1, $2, $3, $4)
+       on conflict (booking_id) do update set status = 'pending' where emails.status = 'pending'`,
       [b.id, b.guest_email, subject, html],
     );
     if (!claim.rowCount) return;
@@ -44,6 +51,7 @@ export async function sendConfirmation(b: Booking) {
     let error: string | null = null;
     try {
       if (process.env.RESEND_API_KEY) {
+        // Covers a stop after Resend accepted the email: Resend drops a repeat of this key for 24 hours.
         const r = await new Resend(process.env.RESEND_API_KEY).emails.send(
           { from: process.env.EMAIL_FROM || "onboarding@resend.dev", to: b.guest_email, subject, html },
           { idempotencyKey: `confirmation-${b.id}` },
@@ -56,8 +64,5 @@ export async function sendConfirmation(b: Booking) {
       error = String(e);
       console.error("confirmation email failed", b.id, e);
     }
-    await pool.query("update emails set status = $2, error = $3 where booking_id = $1", [b.id, status, error]);
-  } catch (e) {
-    console.error("confirmation email failed", b.id, e);
-  }
-}
+    await db.query("update emails set status = $2, error = $3 where booking_id = $1", [b.id, status, error]);
+  });

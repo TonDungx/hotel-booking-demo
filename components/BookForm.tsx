@@ -1,10 +1,11 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { book } from "@/app/[locale]/(site)/rooms/[slug]/actions";
 import type { BoardRoom } from "@/lib/booking";
 import { nightsBetween } from "@/lib/dates";
 import { fill, money } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
+import { keepForm } from "./keep-form";
 import { StayFields, useStay, type Stay } from "./stay";
 
 export function BookForm({
@@ -14,12 +15,13 @@ export function BookForm({
   initial: Stay; initialRooms: BoardRoom[]; simulated?: string;
 }) {
   const [state, action, pending] = useActionState(book, {});
-  const { stay, setStay, rooms, valid, failed } = useStay(initial, initialRooms);
+  const { stay, setStay, rooms, valid, failed } = useStay(initial, initialRooms, state);
+  const [sent, setSent] = useState<Stay>();
   const free = rooms.filter((r) => r.slug === slug && r.free).length;
   const nights = valid ? nightsBetween(stay.checkIn, stay.checkOut) : 0;
 
   return (
-    <form action={action} className="rounded-lg bg-white p-5 sm:p-7">
+    <form action={action} onSubmit={(e) => { setSent(stay); keepForm(action)(e); }} className="rounded-lg bg-white p-5 sm:p-7">
       <h2 className="text-2xl">{t.heading}</h2>
       <div className="mt-5 grid grid-cols-2 gap-3">
         <StayFields t={tStay} stay={stay} onChange={setStay} maxGuests={maxGuests} />
@@ -40,7 +42,8 @@ export function BookForm({
         <strong data-testid="total">{money(price * nights, locale)}</strong>
       </p>
       <button className="btn mt-4 w-full" disabled={pending || !valid || !free}>{pending ? t.submitting : t.submit}</button>
-      {state.error && !pending && <p role="alert" className="notice mt-4">{t[state.error]}</p>}
+      {/* An answer about other dates is no longer true, so it goes away when they change. */}
+      {state.error && !pending && (!sent || sent === stay) && <p role="alert" className="notice mt-4">{t[state.error]}</p>}
       <p className="mt-3 text-sm text-moss">{t.note}{simulated && ` ${simulated}`}</p>
     </form>
   );

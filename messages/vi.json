@@ -24,7 +24,8 @@
     "guests": "Số khách",
     "search": "Tìm phòng",
     "invalid": "Ngày trả phòng phải sau ngày nhận phòng, tối đa 30 đêm.",
-    "offline": "Không tải được phòng trống. Kiểm tra mạng rồi đổi lại ngày."
+    "offline": "Không tải được phòng trống. Kiểm tra mạng rồi đổi lại ngày.",
+    "replaced": "Ngày hoặc số khách trong đường dẫn không dùng được, nên trang đã thay bằng giá trị mặc định. Bạn hãy chọn lại trước khi đặt."
   },
   "board": {
     "title": "Chìa khoá còn trên bảng",
@@ -52,7 +53,9 @@
     "soldOut": "Hết phòng cho ngày này",
     "tooSmall": "Không đủ chỗ cho {n} khách",
     "view": "Xem {name}",
-    "forDates": "{in} – {out}, {n} đêm, {g} khách"
+    "forDates": "{in} – {out}, {n} đêm, {g} khách",
+    "tooMany": "{name} chỉ ở được tối đa {max} khách, trong khi bạn đang tìm phòng cho {n} khách.",
+    "fitting": "Xem phòng đủ chỗ cho {n} khách"
   },
   "book": {
     "heading": "Đặt phòng này",
@@ -76,7 +79,7 @@
     "confirmed": "Đặt phòng thành công",
     "confirmedText": "Chìa khoá phòng {number} đã được để riêng cho bạn.",
     "expired": "Đã hết giờ giữ phòng",
-    "expiredText": "Phòng đã mở lại cho khách khác. Bạn chưa bị trừ tiền.",
+    "expiredText": "Phòng đã mở lại cho khách khác. Nếu bạn vừa trả tiền, hãy chờ ở trang này: trang tự cập nhật khi đơn được xác nhận hoặc tiền được hoàn.",
     "cancelled": "Đơn không hoàn tất",
     "cancelledText": "Không mở được trang thanh toán nên phòng đã được nhả. Bạn chưa bị trừ tiền.",
     "refunded": "Đơn đã được hoàn tiền",
@@ -223,7 +226,7 @@
     "email": "Email xác nhận",
     "emailStatus": {
       "sent": "Đã gửi",
-      "simulated": "Giả lập",
+      "simulated": "Giả lập (simulated)",
       "failed": "Gửi lỗi",
       "pending": "Đang gửi"
     },

@@ -24,7 +24,8 @@
     "guests": "Guests",
     "search": "Find a room",
     "invalid": "Check-out must be after check-in, for 30 nights at most.",
-    "offline": "Availability did not load. Check your connection, then change the dates again."
+    "offline": "Availability did not load. Check your connection, then change the dates again.",
+    "replaced": "The dates or guests in this address could not be used, so the page shows default values. Choose them again before you book."
   },
   "board": {
     "title": "Keys still on the board",
@@ -52,7 +53,9 @@
     "soldOut": "Sold out for these dates",
     "tooSmall": "Too small for {n} guests",
     "view": "View the {name}",
-    "forDates": "{in} – {out}, nights: {n}, guests: {g}"
+    "forDates": "{in} – {out}, nights: {n}, guests: {g}",
+    "tooMany": "The {name} sleeps {max} guests at most, and you searched for {n}.",
+    "fitting": "See rooms for {n} guests"
   },
   "book": {
     "heading": "Book this room",
@@ -76,7 +79,7 @@
     "confirmed": "Your room is booked",
     "confirmedText": "The key to room {number} is set aside for you.",
     "expired": "The hold ran out",
-    "expiredText": "The room is open to other guests again. You have not been charged.",
+    "expiredText": "The room is open to other guests again. If you have just paid, wait here: this page updates by itself once the booking is confirmed or the money is refunded.",
     "cancelled": "This booking was not completed",
     "cancelledText": "The payment page could not be opened, so the room was released. You have not been charged.",
     "refunded": "This booking was refunded",

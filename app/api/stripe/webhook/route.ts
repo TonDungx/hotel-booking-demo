@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { handlePaid } from "@/lib/booking";
+import { handlePaid, isUuid } from "@/lib/booking";
 import { webhookSecret } from "@/lib/payments";
 
 export async function POST(req: Request) {
@@ -12,11 +12,12 @@ export async function POST(req: Request) {
     return Response.json({ error: "invalid signature" }, { status: 400 });
   }
 
+  if (!event?.type) return Response.json({ error: "not an event" }, { status: 400 });
   if (event.type !== "checkout.session.completed") return Response.json({ result: "ignored" });
   const s = event.data.object;
   const bookingId = s.metadata?.booking_id;
   const ref = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id;
-  if (s.payment_status !== "paid" || !ref || !bookingId || !/^[0-9a-f-]{36}$/i.test(bookingId))
+  if (s.payment_status !== "paid" || !ref || !isUuid(bookingId))
     return Response.json({ result: "ignored" });
 
   // If this throws, Stripe gets a 500 and sends the event again.

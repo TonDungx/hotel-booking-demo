@@ -1,12 +1,15 @@
 import pg from "pg";
 import Stripe from "stripe";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
+import { POST as refundApi } from "@/app/api/admin/refund/route";
 import { POST as webhook } from "@/app/api/stripe/webhook/route";
 import { createBooking, getBooking, refundBooking } from "@/lib/booking";
-import { addDays, today } from "@/lib/dates";
+import { addDays, isDate, readStay, today } from "@/lib/dates";
 import { asUser, pool } from "@/lib/db";
 import { createCheckout, refundPayment, signedPaidEvent } from "@/lib/payments";
 import { createSession, demoStaff, readSession } from "@/lib/session";
+
+vi.mock("@/lib/auth", () => ({ getStaff: async () => ({ userId: "x", role: "manager" }) }));
 
 // Every test starts with an empty hotel. "attic" has two rooms.
 beforeEach(async () => {
@@ -19,6 +22,11 @@ const stay = (from: number, to: number, slug = "attic") => ({
   slug, checkIn: day(from), checkOut: day(to), guests: 2, email: "test@example.com", locale: "en" as const,
 });
 const status = async (id: string) => (await getBooking(id))!.status;
+const signed = (body: string) =>
+  new Request("http://x", {
+    method: "POST", body,
+    headers: { "stripe-signature": Stripe.webhooks.generateTestHeaderString({ payload: body, secret: "whsec_simulated" }) },
+  });
 const count = async (table: string) => (await pool.query(`select count(*)::int n from ${table}`)).rows[0].n;
 
 test("two guests, same dates, one room left: the second is refused", async () => {
@@ -138,7 +146,7 @@ test("extra price fields are ignored: the total comes from the database", async 
 test("bad input is refused", async () => {
   for (const bad of [
     { checkIn: day(-1) }, { checkOut: day(10) }, { checkOut: day(60) }, { checkIn: "2027-02-31" },
-    { guests: 9 }, { guests: 0 }, { guests: 1.5 }, { email: "nope" }, { slug: "none" },
+    { guests: 9 }, { guests: 0 }, { guests: 1.5 }, { email: "nope" }, { email: "a\0@example.com" }, { slug: "none" }, { slug: "\0" },
   ])
     await expect(createBooking({ ...stay(10, 12), ...bad }), JSON.stringify(bad)).rejects.toThrow("INVALID");
 });
@@ -180,6 +188,64 @@ test("with a Resend key the email is sent once, in the guest's language", async 
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ to: "test@example.com", subject: expect.stringContaining("Xác nhận đặt phòng") });
   expect((await getBooking(id))!.email_status).toBe("sent");
+});
+
+test("an email left unfinished by a crash is sent by the next delivery, once", async () => {
+  const id = await createBooking(stay(10, 12));
+  const keys: (string | null)[] = [];
+  let crash = true;
+  vi.stubEnv("RESEND_API_KEY", "re_test");
+  vi.stubGlobal("fetch", async (_: unknown, init: RequestInit) => {
+    keys.push(new Headers(init.headers).get("idempotency-key"));
+    if (crash) {
+      // The database connection dies while the mail service is answering.
+      crash = false;
+      const other = new pg.Client({ connectionString: process.env.DATABASE_URL });
+      await other.connect();
+      await other.query("select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and state = 'idle in transaction'");
+      await other.end();
+    }
+    return Response.json({ id: "email_1" });
+  });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const event = () => signedPaidEvent(id, { eventId: "evt_1" });
+  await expect(webhook(event())).rejects.toThrow(); // Stripe sees a 500 and delivers again
+  expect(await status(id)).toBe("confirmed");
+  await Promise.all([1, 2, 3].map(() => webhook(event())));
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  expect((await getBooking(id))!.email_status).toBe("sent");
+  // One call before the crash and one after. The shared key lets Resend drop the repeat.
+  expect(keys).toEqual([`confirmation-${id}`, `confirmation-${id}`]);
+});
+
+test("a row stuck at pending is picked up by a repeated event", async () => {
+  const id = await createBooking(stay(10, 12));
+  await webhook(signedPaidEvent(id, { eventId: "evt_1" }));
+  await pool.query("update emails set status = 'pending'");
+  await webhook(signedPaidEvent(id, { eventId: "evt_1" }));
+  expect((await getBooking(id))!.email_status).toBe("simulated");
+});
+
+test("ids that only look like UUIDs, and empty bodies, are refused without a crash", async () => {
+  const refund = (body: string) => refundApi(new Request("http://x", { method: "POST", body }));
+  for (const bad of ["-".repeat(36), "a".repeat(36)]) {
+    expect(await getBooking(bad)).toBeUndefined();
+    expect((await refund(JSON.stringify({ bookingId: bad }))).status).toBe(400);
+    expect((await webhook(signedPaidEvent(bad))).status).toBe(200);
+  }
+  for (const body of ["null", "1", "[]", "{}", ""]) expect((await refund(body)).status, body).toBe(400);
+  for (const body of ["null", "1", "[]", "{}"]) expect((await webhook(signed(body))).status, body).toBe(400);
+});
+
+test("dates in an address: far years are refused, bad ones are reported", () => {
+  for (const bad of ["9999-12-31", "0000-01-01", "0001-01-01", "2027-02-30", "x"]) expect(isDate(bad), bad).toBe(false);
+  expect(readStay({ in: day(-3), out: day(-1) })).toMatchObject({ checkIn: today(), replaced: true });
+  expect(readStay({ in: day(3) }).replaced).toBe(true);
+  expect(readStay({ in: day(3), out: day(4), guests: "9" })).toMatchObject({ checkIn: day(3), guests: 2, replaced: true });
+  expect(readStay({ in: day(3), out: day(4), guests: "3" }).replaced).toBe(false);
+  expect(readStay({}).replaced).toBe(false);
 });
 
 test("row level security: what each role can read and change", async () => {

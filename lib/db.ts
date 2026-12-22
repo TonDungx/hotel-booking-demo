@@ -14,6 +14,9 @@ export const pool = (store.pool ??= connect());
 
 export async function tx<T>(fn: (db: pg.PoolClient) => Promise<T>): Promise<T> {
   const db = await pool.connect();
+  // The pool only listens for errors on idle connections. The next query reports this one.
+  const lost = () => {};
+  db.on("error", lost);
   try {
     await db.query("begin");
     const result = await fn(db);
@@ -23,6 +26,7 @@ export async function tx<T>(fn: (db: pg.PoolClient) => Promise<T>): Promise<T> {
     await db.query("rollback").catch(() => {});
     throw e;
   } finally {
+    db.off("error", lost);
     db.release();
   }
 }

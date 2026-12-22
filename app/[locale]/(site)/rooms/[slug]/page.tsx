@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookForm } from "@/components/BookForm";
 import { getType, roomBoard } from "@/lib/booking";
@@ -25,7 +26,8 @@ export default async function Room({ params, searchParams }: PageProps<"/[locale
   if (!type) notFound();
   const t = getDict(locale);
   const stay = readStay(await searchParams);
-  stay.guests = Math.min(stay.guests, type.max_guests);
+  const wanted = stay.guests;
+  stay.guests = Math.min(wanted, type.max_guests);
 
   return (
     <div className="wrap grid gap-x-14 gap-y-8 pt-6 lg:grid-cols-[1.35fr_1fr]">
@@ -41,11 +43,18 @@ export default async function Room({ params, searchParams }: PageProps<"/[locale
         </ul>
       </div>
       <div className="lg:sticky lg:top-6 lg:self-start">
+        {stay.replaced && <p className="notice mb-4" data-testid="replaced">{t.stay.replaced}</p>}
+        {wanted > type.max_guests && (
+          <p className="notice mb-4" data-testid="too-many">
+            {fill(t.rooms.tooMany, { name: pick(type, "name", locale), max: type.max_guests, n: wanted })}{" "}
+            <Link className="link" href={`/${locale}/rooms?in=${stay.checkIn}&out=${stay.checkOut}&guests=${wanted}`}>{fill(t.rooms.fitting, { n: wanted })}</Link>
+          </p>
+        )}
         <BookForm
           locale={locale} slug={slug} price={type.price_vnd} maxGuests={type.max_guests}
           t={t.book} tStay={t.stay} tRooms={t.rooms} initial={stay}
           initialRooms={await roomBoard(stay.checkIn, stay.checkOut)}
-          simulated={usesStripe() ? undefined : t.simulated.payment}
+          simulated={usesStripe() ? undefined : `${t.simulated.label}. ${t.simulated.payment}`}
         />
       </div>
     </div>

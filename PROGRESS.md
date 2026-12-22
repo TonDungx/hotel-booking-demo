@@ -16,6 +16,14 @@ Cập nhật: 22/12/2026. Cả 4 giai đoạn trong `docs/SPEC.md` đã có code
 - Checkout hết hạn sau 30 phút 30 giây, vì Stripe từ chối thời hạn dưới 30 phút tính từ lúc nhận request.
 - Lễ tân chỉ xem. Sửa giá, sửa nội dung và hoàn tiền là của quản lý.
 
+## Đã sửa sau kiểm tra độc lập vòng 1
+
+- **V1:** báo hết phòng xong, form giữ nguyên email và số khách, số phòng trống được đọc lại. Form sửa giá của quản lý có cùng lỗi, đã sửa chung.
+- **N1, N2:** mã đơn giả dạng UUID, body `null` và địa chỉ có byte NUL không còn gây lỗi 500.
+- **N3:** `?week=` ngoài khoảng năm 2000–2099 thì hiện tuần này.
+- **N4:** email dở dang vì server dừng giữa chừng sẽ được gửi ở lần webhook sau, vẫn chỉ một email. Email bị Resend từ chối thì ghi "Gửi lỗi", không tự gửi lại.
+- **N5–N8:** tách hai nút ở đơn đã hoàn tiền; báo khi phòng không đủ chỗ hoặc ngày trong đường dẫn không dùng được; trang hết giờ vẫn tự cập nhật.
+
 ## Chưa làm, vì cần tài khoản ngoài
 
 - Deploy Vercel và Supabase.

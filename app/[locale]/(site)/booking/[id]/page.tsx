@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Countdown } from "@/components/Countdown";
+import { Countdown, Poll } from "@/components/Countdown";
 import { getBooking } from "@/lib/booking";
 import { usesStripe } from "@/lib/config";
 import { nightsBetween } from "@/lib/dates";
@@ -34,8 +34,16 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
         {status === "hold" && !paid && b.checkout_url && (
           <a href={b.checkout_url} className="btn mt-6">{fill(t.booking.pay, { price })}</a>
         )}
-        {over && <Link href={`/${locale}/rooms`} className="btn mt-6">{t.booking.again}</Link>}
-        {b.email_status && <Link href={`/${locale}/booking/${b.id}/email`} className="btn mt-6">{t.booking.viewEmail}</Link>}
+        {/* A payment made in the last seconds can arrive after the hold ran out. */}
+        {status === "expired" && <Poll every={10_000} />}
+        {(over || b.email_status) && (
+          <div className="mt-6 flex flex-wrap gap-3">
+            {over && <Link href={`/${locale}/rooms`} className="btn">{t.booking.again}</Link>}
+            {b.email_status && (
+              <Link href={`/${locale}/booking/${b.id}/email`} className={`btn ${over ? "btn-quiet" : ""}`}>{t.booking.viewEmail}</Link>
+            )}
+          </div>
+        )}
         {!usesStripe() && (
           <p className="notice mt-8 max-w-[60ch]"><strong>{t.simulated.label}.</strong> {t.simulated.payment}</p>
         )}

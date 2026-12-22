@@ -1,13 +1,14 @@
 "use client";
 import { useActionState } from "react";
 import { saveRoomType } from "@/app/[locale]/admin/actions";
+import { keepForm } from "./keep-form";
 import type { RoomType } from "@/lib/booking";
 import type { Dict } from "@/lib/i18n";
 
 export function RoomTypeForm({ type, canEdit, t }: { type: RoomType; canEdit: boolean; t: Dict["admin"] }) {
   const [state, action, pending] = useActionState(saveRoomType, {});
   return (
-    <form action={action} className="bg-white p-5 sm:p-6" data-testid={`edit-${type.slug}`}>
+    <form action={action} onSubmit={keepForm(action)} className="bg-white p-5 sm:p-6" data-testid={`edit-${type.slug}`}>
       <fieldset disabled={!canEdit || pending} className="grid gap-4 md:grid-cols-2">
         <input type="hidden" name="slug" value={type.slug} />
         <label><span className="label">{t.nameVi}</span><input className="field" name="name_vi" required defaultValue={type.name_vi} /></label>

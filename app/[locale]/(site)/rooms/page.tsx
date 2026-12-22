@@ -29,6 +29,7 @@ export default async function Rooms({ params, searchParams }: PageProps<"/[local
           n: nightsBetween(stay.checkIn, stay.checkOut), g: stay.guests,
         })}
       </p>
+      {stay.replaced && <p className="notice mb-6 max-w-[70ch]" data-testid="replaced">{t.stay.replaced}</p>}
       <SearchForm key={query} t={t.stay} initial={stay} />
 
       <ul className="mt-12 space-y-12">
