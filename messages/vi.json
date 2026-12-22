@@ -1,0 +1,226 @@
+{
+  "meta": {
+    "title": "Dốc Sương, khách sạn nhỏ giữa rừng thông Đà Lạt",
+    "description": "Khách sạn hai mươi phòng trên một con dốc ở Đà Lạt. Xem phòng trống theo ngày và đặt trực tiếp. Khách sạn hư cấu, dùng để giới thiệu kỹ thuật."
+  },
+  "nav": {
+    "skip": "Tới nội dung chính",
+    "home": "Dốc Sương, về trang chủ",
+    "rooms": "Phòng",
+    "amenities": "Tiện ích",
+    "contact": "Liên hệ",
+    "language": "English",
+    "languageLabel": "Switch to English"
+  },
+  "footer": {
+    "demo": "Dốc Sương là khách sạn hư cấu, làm cho một dự án cá nhân. Đặt phòng ở đây không có thật và không mất tiền.",
+    "staff": "Dành cho nhân viên",
+    "address": "Dốc Sương, Phường 3, Đà Lạt"
+  },
+  "stay": {
+    "checkIn": "Nhận phòng",
+    "checkOut": "Trả phòng",
+    "guests": "Số khách",
+    "search": "Xem phòng trống",
+    "invalid": "Ngày trả phòng phải sau ngày nhận phòng, tối đa 30 đêm.",
+    "offline": "Không tải được phòng trống. Kiểm tra mạng rồi đổi lại ngày."
+  },
+  "board": {
+    "title": "Chìa khoá còn trên bảng",
+    "summary": "Còn {free} trên {total} phòng, {in} – {out}",
+    "free": "Phòng {number} còn trống",
+    "taken": "Phòng {number} đã có khách",
+    "left": "còn {n}",
+    "none": "hết phòng"
+  },
+  "home": {
+    "heading": "Hai mươi chiếc chìa khoá trên con dốc đầy sương",
+    "intro": "Khách sạn nhỏ giữa rừng thông Đà Lạt. Chìa nào còn treo trên bảng là phòng còn trống, bạn chọn ngày rồi lấy chìa.",
+    "roomsHeading": "Bốn kiểu phòng, từ sân vườn lên tới mái",
+    "allRooms": "Xem tất cả phòng",
+    "dayHeading": "Một ngày ở đây",
+    "dayLink": "Xem tiện ích"
+  },
+  "rooms": {
+    "title": "Phòng",
+    "heading": "Chọn phòng",
+    "from": "{price} một đêm",
+    "size": "{n} m²",
+    "upTo": "Tối đa {n} khách",
+    "available": "Còn {n} phòng",
+    "soldOut": "Hết phòng cho ngày này",
+    "tooSmall": "Không đủ chỗ cho {n} khách",
+    "view": "Xem {name}",
+    "forDates": "{in} – {out}, {n} đêm, {g} khách"
+  },
+  "book": {
+    "heading": "Đặt phòng này",
+    "email": "Email của bạn",
+    "emailHint": "Đơn xác nhận gửi tới địa chỉ này.",
+    "total": "Tổng {n} đêm",
+    "submit": "Giữ phòng",
+    "submitting": "Đang giữ phòng",
+    "note": "Phòng được giữ 35 phút để bạn trả tiền. Chưa trừ tiền ở bước này.",
+    "SOLD_OUT": "Vừa hết phòng loại này cho ngày bạn chọn. Hãy đổi ngày hoặc xem loại phòng khác.",
+    "INVALID": "Có thông tin chưa đúng. Kiểm tra lại ngày, số khách và email.",
+    "ERROR": "Chưa giữ được phòng. Hãy thử lại sau ít phút."
+  },
+  "booking": {
+    "title": "Đơn đặt phòng",
+    "hold": "Phòng đang được giữ cho bạn",
+    "holdText": "Trả tiền trước khi hết giờ. Quá giờ, phòng sẽ mở lại cho khách khác.",
+    "remaining": "Còn lại",
+    "pay": "Trả {price}",
+    "checking": "Đang chờ xác nhận thanh toán. Trang tự cập nhật, bạn không cần tải lại.",
+    "confirmed": "Đặt phòng thành công",
+    "confirmedText": "Chìa khoá phòng {number} đã được để riêng cho bạn.",
+    "expired": "Đã hết giờ giữ phòng",
+    "expiredText": "Phòng đã mở lại cho khách khác. Bạn chưa bị trừ tiền.",
+    "cancelled": "Đơn không hoàn tất",
+    "cancelledText": "Không mở được trang thanh toán nên phòng đã được nhả. Bạn chưa bị trừ tiền.",
+    "refunded": "Đơn đã được hoàn tiền",
+    "refundedText": "Toàn bộ {price} đã được hoàn về phương thức bạn đã dùng.",
+    "again": "Chọn phòng khác",
+    "viewEmail": "Xem email xác nhận",
+    "code": "Mã đơn",
+    "room": "Phòng",
+    "total": "Tổng tiền",
+    "from": "từ",
+    "before": "trước"
+  },
+  "simulated": {
+    "label": "Giả lập (simulated)",
+    "payment": "Thanh toán đang chạy giả lập, không có tiền thật.",
+    "email": "Email này chỉ hiển thị ở đây, chưa gửi đi.",
+    "emailSent": "Đã gửi tới {to}.",
+    "emailFailed": "Gửi tới {to} không thành công. Đơn đặt phòng không bị ảnh hưởng.",
+    "emailPending": "Đang gửi tới {to}.",
+    "signIn": "Đăng nhập giả lập, không cần mật khẩu.",
+    "checkoutTitle": "Thanh toán giả lập",
+    "checkoutText": "Trang này đóng vai trang thanh toán của Stripe. Nút bên dưới gửi đúng loại thông báo mà Stripe sẽ gửi khi khách trả tiền xong.",
+    "payNow": "Trả {price} (giả lập)",
+    "back": "Quay lại đơn",
+    "closed": "Đơn này không còn chờ thanh toán."
+  },
+  "emailPage": {
+    "title": "Email xác nhận",
+    "none": "Chưa có email nào cho đơn này. Email được tạo sau khi thanh toán xong."
+  },
+  "email": {
+    "subject": "Xác nhận đặt phòng Dốc Sương, {date}",
+    "heading": "Hẹn gặp bạn ở Đà Lạt",
+    "intro": "Chúng tôi đã nhận thanh toán và giữ phòng cho bạn.",
+    "room": "Phòng",
+    "checkIn": "Nhận phòng",
+    "checkOut": "Trả phòng",
+    "guests": "Số khách",
+    "total": "Tổng {n} đêm",
+    "from": "từ",
+    "before": "trước",
+    "link": "Xem đơn đặt phòng",
+    "demo": "Đây là dự án cá nhân. Khách sạn hư cấu, đơn này không có giá trị sử dụng."
+  },
+  "amenities": {
+    "title": "Tiện ích",
+    "heading": "Một ngày ở Dốc Sương",
+    "intro": "Mọi thứ dưới đây đã có trong giá phòng.",
+    "schedule": [
+      { "time": "6:30 – 10:00", "name": "Bữa sáng", "text": "Bánh mì nóng, trứng, trái cây trong vườn và cà phê Cầu Đất. Muốn ăn tại phòng thì treo thẻ ngoài cửa từ tối hôm trước." },
+      { "time": "8:00 – 18:00", "name": "Mượn xe đạp", "text": "Có tám chiếc xe đạp ở nhà để xe. Lễ tân vẽ sẵn cho bạn đường xuống hồ ít dốc nhất." },
+      { "time": "15:00 – 17:00", "name": "Trà chiều", "text": "Trà atisô và mứt nhà làm, dọn ở hiên tầng một. Hôm nào mưa thì chuyển vào phòng đọc." },
+      { "time": "18:00 – 21:00", "name": "Bếp lửa ngoài sân", "text": "Có ghế, chăn và khoai lang để nướng. Trời mưa thì nghỉ." },
+      { "time": "Cả ngày", "name": "Phòng đọc", "text": "Khoảng bốn trăm cuốn sách tiếng Việt và tiếng Anh, có bàn làm việc và wifi." }
+    ],
+    "goodHeading": "Cần biết trước",
+    "good": [
+      "Nhận phòng từ 14:00, trả phòng trước 12:00. Gửi hành lý miễn phí cả ngày.",
+      "Khách sạn nằm trên dốc và không có thang máy. Cần phòng tầng trệt thì chọn Phòng Vườn.",
+      "Phòng không có máy lạnh vì trời mát quanh năm. Mỗi giường có thêm một chăn dày.",
+      "Có chỗ đậu cho sáu ô tô, miễn phí."
+    ]
+  },
+  "contact": {
+    "title": "Liên hệ",
+    "heading": "Đường lên Dốc Sương",
+    "address": "Địa chỉ",
+    "addressText": "Dốc Sương, Phường 3, Đà Lạt, Lâm Đồng (địa chỉ hư cấu)",
+    "phone": "Điện thoại",
+    "phoneText": "0263 000 0000 (số minh hoạ)",
+    "email": "Email",
+    "hours": "Lễ tân",
+    "hoursText": "Có người trực cả ngày đêm",
+    "airportHeading": "Từ sân bay Liên Khương",
+    "airport": "Khoảng 30 km. Đi taxi hoặc xe buýt sân bay vào trung tâm, rồi thêm một cuốc xe ngắn lên dốc.",
+    "carHeading": "Tự lái xe",
+    "car": "Đoạn dốc cuối hẹp và hay có sương sau 17:00. Hãy bật đèn chiếu gần và đi chậm."
+  },
+  "notFound": {
+    "title": "Không có trang này",
+    "text": "Đường dẫn có thể đã gõ sai hoặc đơn đặt phòng không tồn tại.",
+    "home": "Về trang chủ"
+  },
+  "error": {
+    "title": "Trang gặp lỗi",
+    "text": "Dữ liệu của bạn vẫn an toàn. Hãy thử tải lại.",
+    "retry": "Tải lại"
+  },
+  "admin": {
+    "title": "Quản lý khách sạn",
+    "calendar": "Lịch phòng",
+    "bookings": "Đơn đặt phòng",
+    "content": "Giá và nội dung",
+    "signOut": "Đăng xuất",
+    "reception": "Lễ tân",
+    "manager": "Quản lý",
+    "login": {
+      "heading": "Đăng nhập nhân viên",
+      "tryReception": "Vào thử với vai trò lễ tân",
+      "tryManager": "Vào thử với vai trò quản lý",
+      "receptionText": "Xem lịch phòng và đơn đặt phòng.",
+      "managerText": "Thêm quyền sửa giá, sửa nội dung và hoàn tiền.",
+      "email": "Email",
+      "password": "Mật khẩu",
+      "submit": "Đăng nhập",
+      "failed": "Email hoặc mật khẩu không đúng, hoặc tài khoản chưa được cấp quyền.",
+      "reset": "Dữ liệu mẫu tự đặt lại mỗi ngày."
+    },
+    "week": "Tuần {from} – {to}",
+    "previous": "Tuần trước",
+    "next": "Tuần sau",
+    "thisWeek": "Tuần này",
+    "room": "Phòng",
+    "occupied": "{n}/{total} phòng có khách",
+    "held": "Đang giữ",
+    "scroll": "Lịch phòng theo tuần, cuộn ngang để xem đủ ngày",
+    "status": {
+      "all": "Tất cả",
+      "hold": "Đang giữ",
+      "confirmed": "Đã xác nhận",
+      "expired": "Hết giờ giữ",
+      "cancelled": "Không hoàn tất",
+      "refunded": "Đã hoàn tiền"
+    },
+    "guest": "Khách",
+    "dates": "Ngày ở",
+    "total": "Tổng tiền",
+    "state": "Trạng thái",
+    "email": "Email xác nhận",
+    "emailStatus": { "sent": "Đã gửi", "simulated": "Giả lập", "failed": "Gửi lỗi", "pending": "Đang gửi" },
+    "refund": "Hoàn tiền",
+    "refundConfirm": "Hoàn {price} cho {guest} và nhả phòng {number}?",
+    "refundFailed": "Chưa hoàn được tiền. Tải lại trang rồi thử lại.",
+    "refunding": "Đang hoàn tiền",
+    "managerOnly": "Chỉ quản lý được sửa giá, sửa nội dung và hoàn tiền. Bạn đang xem với vai trò lễ tân.",
+    "empty": "Không có đơn nào ở trạng thái này.",
+    "showing": "{n} đơn, ngày nhận phòng gần nhất ở trên",
+    "nameVi": "Tên tiếng Việt",
+    "nameEn": "Tên tiếng Anh",
+    "price": "Giá một đêm (đ)",
+    "descriptionVi": "Mô tả tiếng Việt",
+    "descriptionEn": "Mô tả tiếng Anh",
+    "save": "Lưu thay đổi",
+    "saving": "Đang lưu",
+    "saved": "Đã lưu thay đổi.",
+    "saveFailed": "Chưa lưu được. Điền đủ các ô, giá từ 10.000 đ tới 100.000.000 đ."
+  }
+}

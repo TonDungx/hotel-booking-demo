@@ -1,0 +1,226 @@
+{
+  "meta": {
+    "title": "Dốc Sương, a small hotel in the pines of Đà Lạt",
+    "description": "A twenty-room hotel on a hillside in Đà Lạt, Vietnam. Check real availability by date and book direct. A fictional hotel, built as a technical demo."
+  },
+  "nav": {
+    "skip": "Skip to content",
+    "home": "Dốc Sương, home page",
+    "rooms": "Rooms",
+    "amenities": "Amenities",
+    "contact": "Contact",
+    "language": "Tiếng Việt",
+    "languageLabel": "Chuyển sang tiếng Việt"
+  },
+  "footer": {
+    "demo": "Dốc Sương is a fictional hotel, made for a personal project. Bookings here are not real and cost nothing.",
+    "staff": "Staff sign-in",
+    "address": "Dốc Sương, Ward 3, Đà Lạt"
+  },
+  "stay": {
+    "checkIn": "Check in",
+    "checkOut": "Check out",
+    "guests": "Guests",
+    "search": "See available rooms",
+    "invalid": "Check-out must be after check-in, for 30 nights at most.",
+    "offline": "Availability did not load. Check your connection, then change the dates again."
+  },
+  "board": {
+    "title": "Keys still on the board",
+    "summary": "{free} of {total} rooms free, {in} – {out}",
+    "free": "Room {number} is free",
+    "taken": "Room {number} is taken",
+    "left": "{n} left",
+    "none": "none left"
+  },
+  "home": {
+    "heading": "Twenty keys on a hillside full of fog",
+    "intro": "A small hotel in the pine woods of Đà Lạt. A key on the board is a room that is free. Choose your dates and take one.",
+    "roomsHeading": "Four kinds of room, from the garden up to the roof",
+    "allRooms": "See all rooms",
+    "dayHeading": "A day here",
+    "dayLink": "See amenities"
+  },
+  "rooms": {
+    "title": "Rooms",
+    "heading": "Choose a room",
+    "from": "{price} a night",
+    "size": "{n} m²",
+    "upTo": "Up to {n} guests",
+    "available": "{n} available",
+    "soldOut": "Sold out for these dates",
+    "tooSmall": "Too small for {n} guests",
+    "view": "View the {name}",
+    "forDates": "{in} – {out}, nights: {n}, guests: {g}"
+  },
+  "book": {
+    "heading": "Book this room",
+    "email": "Your email",
+    "emailHint": "Your confirmation goes to this address.",
+    "total": "Total, nights: {n}",
+    "submit": "Hold this room",
+    "submitting": "Holding your room",
+    "note": "We hold the room for 35 minutes while you pay. Nothing is charged at this step.",
+    "SOLD_OUT": "The last room of this kind was just taken for your dates. Change the dates or look at another room.",
+    "INVALID": "Something is not right. Check the dates, the number of guests and your email.",
+    "ERROR": "The room could not be held. Try again in a few minutes."
+  },
+  "booking": {
+    "title": "Your booking",
+    "hold": "This room is held for you",
+    "holdText": "Pay before the time runs out. After that, the room opens to other guests again.",
+    "remaining": "Time left",
+    "pay": "Pay {price}",
+    "checking": "Waiting for the payment to be confirmed. This page updates by itself, no need to reload.",
+    "confirmed": "Your room is booked",
+    "confirmedText": "The key to room {number} is set aside for you.",
+    "expired": "The hold ran out",
+    "expiredText": "The room is open to other guests again. You have not been charged.",
+    "cancelled": "This booking was not completed",
+    "cancelledText": "The payment page could not be opened, so the room was released. You have not been charged.",
+    "refunded": "This booking was refunded",
+    "refundedText": "The full {price} went back to the payment method you used.",
+    "again": "Choose another room",
+    "viewEmail": "View confirmation email",
+    "code": "Booking code",
+    "room": "Room",
+    "total": "Total",
+    "from": "from",
+    "before": "before"
+  },
+  "simulated": {
+    "label": "Simulated",
+    "payment": "Payments are simulated here. No real money moves.",
+    "email": "This email is only shown here. It was not sent.",
+    "emailSent": "Sent to {to}.",
+    "emailFailed": "Sending to {to} failed. The booking is not affected.",
+    "emailPending": "Sending to {to}.",
+    "signIn": "Sign-in is simulated. No password needed.",
+    "checkoutTitle": "Simulated checkout",
+    "checkoutText": "This page stands in for the Stripe payment page. The button below sends the same kind of notice Stripe sends once a guest has paid.",
+    "payNow": "Pay {price} (simulated)",
+    "back": "Back to booking",
+    "closed": "This booking is no longer waiting for payment."
+  },
+  "emailPage": {
+    "title": "Confirmation email",
+    "none": "There is no email for this booking yet. It is written once the payment goes through."
+  },
+  "email": {
+    "subject": "Your booking at Dốc Sương, {date}",
+    "heading": "See you in Đà Lạt",
+    "intro": "We received your payment and your room is booked.",
+    "room": "Room",
+    "checkIn": "Check in",
+    "checkOut": "Check out",
+    "guests": "Guests",
+    "total": "Total, nights: {n}",
+    "from": "from",
+    "before": "before",
+    "link": "View your booking",
+    "demo": "This is a personal project. The hotel is fictional and this booking has no value."
+  },
+  "amenities": {
+    "title": "Amenities",
+    "heading": "A day at Dốc Sương",
+    "intro": "Everything below is included in the room price.",
+    "schedule": [
+      { "time": "6:30 – 10:00", "name": "Breakfast", "text": "Warm bread, eggs, fruit from the garden and Cầu Đất coffee. To eat in your room, hang the card on your door the night before." },
+      { "time": "8:00 – 18:00", "name": "Bicycles to borrow", "text": "There are eight in the shed. Reception will draw you the least steep way down to the lake." },
+      { "time": "15:00 – 17:00", "name": "Afternoon tea", "text": "Artichoke tea and homemade preserves on the first-floor veranda. On rainy days it moves to the reading room." },
+      { "time": "18:00 – 21:00", "name": "Fire in the yard", "text": "Chairs, blankets and sweet potatoes to roast. Not lit when it rains." },
+      { "time": "All day", "name": "Reading room", "text": "About four hundred books in Vietnamese and English, with desks and wifi." }
+    ],
+    "goodHeading": "Good to know",
+    "good": [
+      "Check in from 14:00 and check out before 12:00. We keep your bags all day at no charge.",
+      "The hotel is on a slope and has no lift. For a room on the ground floor, choose the Garden Room.",
+      "Rooms have no air conditioning because it is cool all year. Every bed has an extra thick blanket.",
+      "There is free parking for six cars."
+    ]
+  },
+  "contact": {
+    "title": "Contact",
+    "heading": "The way up to Dốc Sương",
+    "address": "Address",
+    "addressText": "Dốc Sương, Ward 3, Đà Lạt, Lâm Đồng, Vietnam (fictional address)",
+    "phone": "Phone",
+    "phoneText": "+84 263 000 0000 (placeholder number)",
+    "email": "Email",
+    "hours": "Reception",
+    "hoursText": "Someone is at the desk day and night",
+    "airportHeading": "From Liên Khương airport",
+    "airport": "About 30 km. Take a taxi or the airport bus to the centre, then a short ride up the hill.",
+    "carHeading": "By car",
+    "car": "The last slope is narrow and often foggy after 17:00. Use dipped headlights and drive slowly."
+  },
+  "notFound": {
+    "title": "There is no such page",
+    "text": "The address may be mistyped, or the booking does not exist.",
+    "home": "Go to the home page"
+  },
+  "error": {
+    "title": "This page ran into a problem",
+    "text": "Your data is safe. Try loading it again.",
+    "retry": "Load again"
+  },
+  "admin": {
+    "title": "Hotel management",
+    "calendar": "Calendar",
+    "bookings": "Bookings",
+    "content": "Prices and content",
+    "signOut": "Sign out",
+    "reception": "Receptionist",
+    "manager": "Manager",
+    "login": {
+      "heading": "Staff sign-in",
+      "tryReception": "Enter as receptionist",
+      "tryManager": "Enter as manager",
+      "receptionText": "See the room calendar and the bookings.",
+      "managerText": "Also change prices and content, and refund bookings.",
+      "email": "Email",
+      "password": "Password",
+      "submit": "Sign in",
+      "failed": "The email or password is wrong, or the account has no staff role.",
+      "reset": "The sample data resets every day."
+    },
+    "week": "Week of {from} – {to}",
+    "previous": "Previous week",
+    "next": "Next week",
+    "thisWeek": "This week",
+    "room": "Room",
+    "occupied": "{n}/{total} rooms occupied",
+    "held": "On hold",
+    "scroll": "Weekly room calendar, scroll sideways to see every day",
+    "status": {
+      "all": "All",
+      "hold": "On hold",
+      "confirmed": "Confirmed",
+      "expired": "Hold expired",
+      "cancelled": "Not completed",
+      "refunded": "Refunded"
+    },
+    "guest": "Guest",
+    "dates": "Stay",
+    "total": "Total",
+    "state": "Status",
+    "email": "Confirmation email",
+    "emailStatus": { "sent": "Sent", "simulated": "Simulated", "failed": "Failed", "pending": "Sending" },
+    "refund": "Refund",
+    "refundConfirm": "Refund {price} to {guest} and release room {number}?",
+    "refundFailed": "The refund did not go through. Reload the page and try again.",
+    "refunding": "Refunding",
+    "managerOnly": "Only a manager can change prices, edit content and refund. You are viewing as a receptionist.",
+    "empty": "No bookings with this status.",
+    "showing": "{n} bookings, latest check-in first",
+    "nameVi": "Vietnamese name",
+    "nameEn": "English name",
+    "price": "Price a night (VND)",
+    "descriptionVi": "Vietnamese description",
+    "descriptionEn": "English description",
+    "save": "Save changes",
+    "saving": "Saving",
+    "saved": "Changes saved.",
+    "saveFailed": "Not saved. Fill in every field, with a price from 10,000 to 100,000,000 VND."
+  }
+}
