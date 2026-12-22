@@ -31,6 +31,10 @@ const enter = async (page: Page, role: "receptionist" | "manager") => {
 const send = async (page: Page, req: Request) =>
   page.request.post("/api/stripe/webhook", { data: await req.text(), headers: { "stripe-signature": req.headers.get("stripe-signature")! } });
 
+// Each test is a guest at a different address, because one address may only have a few unpaid holds.
+let guest = 0;
+test.beforeEach(({ context }) => context.setExtraHTTPHeaders({ "x-forwarded-for": `203.0.113.${++guest}` }));
+
 test("a guest books in Vietnamese, from the key board to the confirmation email", async ({ page }) => {
   await page.goto("/vi");
   await page.getByLabel("Nhận phòng").fill(day(60));
@@ -113,7 +117,7 @@ test("only a manager can refund, even when the API is called directly", async ({
   page.on("dialog", (d) => d.accept());
   await page.locator(`[data-id="${id}"]`).getByRole("button", { name: "Refund" }).click();
   await expect(page.locator(`[data-id="${id}"]`)).toContainText("Refunded");
-  expect((await refund()).status()).toBe(409);
+  expect(await (await refund()).json()).toEqual({ status: "already_refunded" });
   await page.goto(`/en/booking/${id}`);
   await expect(page.getByRole("heading", { name: "This booking was refunded" })).toBeVisible();
 });
@@ -169,13 +173,87 @@ test("losing the connection while booking keeps the form and says so", async ({ 
   await page.getByLabel("Email của bạn").fill("mang@example.com");
   await context.setOffline(true);
   await page.getByRole("button", { name: "Giữ phòng" }).click();
-  await expect(page.locator("form [role=alert]")).toContainText("Chưa giữ được phòng");
+  await expect(page.locator("form [role=alert]")).toContainText("chưa rõ phòng đã được giữ hay chưa");
   await expect(page.getByLabel("Email của bạn")).toHaveValue("mang@example.com");
   await expect(page.getByLabel("Số khách")).toHaveValue("3");
   await context.setOffline(false);
   await page.getByRole("button", { name: "Giữ phòng" }).click();
   await page.waitForURL(/booking/);
   await expect(page.getByRole("heading", { name: "Phòng đang được giữ cho bạn" })).toBeVisible();
+});
+
+test("the answer is lost after the room was held: pressing again opens that same hold", async ({ page }) => {
+  await page.goto(`/en/rooms/attic?in=${day(130)}&out=${day(131)}`);
+  await page.getByLabel("Your email").fill("lost@example.com");
+  await page.route("**/rooms/attic**", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fetch({ maxRedirects: 0 }); // the server does its work
+    await route.abort("connectionreset"); // and the browser never hears about it
+  }, { times: 1 });
+  const holds = () => sql("select id from bookings where guest_email = 'lost@example.com'", []);
+  await page.getByRole("button", { name: "Hold this room" }).click();
+  await expect(page.locator("form [role=alert]")).toContainText("cannot tell whether the room is held");
+  expect((await holds()).rows).toHaveLength(1);
+
+  await page.getByRole("button", { name: "Hold this room" }).click();
+  await page.waitForURL(/booking/);
+  expect((await holds()).rows).toEqual([{ id: page.url().split("/").pop() }]);
+
+  // Coming back for a second room is a new booking.
+  await page.goBack();
+  await page.getByLabel("Your email").fill("lost@example.com");
+  await page.getByRole("button", { name: "Hold this room" }).click();
+  await page.waitForURL(/booking/);
+  expect((await holds()).rows).toHaveLength(2);
+});
+
+test("too many unpaid rooms from one address: the form says what to do", async ({ page }) => {
+  for (let i = 0; i < 5; i++) await hold(page, 140 + i, 1);
+  await page.goto(`/en/rooms/garden?in=${day(150)}&out=${day(151)}`);
+  await page.getByLabel("Your email").fill("many@example.com");
+  await page.getByRole("button", { name: "Hold this room" }).click();
+  await expect(page.locator("form [role=alert]")).toContainText("several rooms waiting for payment");
+  await expect(page.getByLabel("Your email")).toHaveValue("many@example.com");
+});
+
+test("a receptionist sends a refused email again", async ({ page }) => {
+  const id = await hold(page, 155, 1);
+  await send(page, signedPaidEvent(id));
+  await sql("update emails set status = 'failed' where booking_id = $1", [id]);
+  await enter(page, "receptionist");
+  await page.goto("/en/admin/bookings");
+  const row = page.locator(`[data-id="${id}"]`);
+  await row.getByRole("button", { name: "Send again" }).click();
+  await expect(row).toContainText("Simulated");
+  await expect(row.getByRole("button")).toHaveCount(0);
+
+  // Another delivery is sending it at this moment.
+  await sql("update emails set status = 'pending', claimed_at = now() where booking_id = $1", [id]);
+  await page.reload();
+  await row.getByRole("button", { name: "Send again" }).click();
+  await expect(row.getByRole("alert")).toContainText("Wait 2 minutes");
+});
+
+test("a manager presses refund after a colleague already did", async ({ page }) => {
+  const id = await hold(page, 158, 1);
+  await send(page, signedPaidEvent(id));
+  await sql("update emails set status = 'pending' where booking_id = $1", [id]);
+  await enter(page, "manager");
+  await page.goto("/en/admin/bookings");
+  const row = page.locator(`[data-id="${id}"]`);
+  await expect(row).toContainText("Confirmed");
+  expect(await (await page.request.post("/api/admin/refund", { data: { bookingId: id } })).json()).toEqual({ status: "refunded" });
+  page.on("dialog", (d) => d.accept());
+  await row.getByRole("button", { name: "Refund" }).click();
+  await expect(row).toContainText("Refunded");
+  await expect(row).toContainText("Not sent");
+  await expect(row.getByRole("alert")).toHaveCount(0);
+
+  // The unsent email ends there: no button to it, and its page says why.
+  await page.goto(`/en/booking/${id}`);
+  await expect(page.getByRole("link", { name: "View confirmation email" })).toHaveCount(0);
+  await page.goto(`/en/booking/${id}/email`);
+  await expect(page.getByText("was not sent, because this booking was refunded")).toBeVisible();
 });
 
 test("losing the connection while saving a price keeps the edit and says so", async ({ page, context }) => {
@@ -207,6 +285,10 @@ test("odd addresses give a 404 or a notice, never a server error", async ({ page
     for (const path of [`booking/${id}`, `booking/${id}/email`, `checkout/${id}`])
       expect((await page.request.get(`/en/${path}`)).status(), path).toBe(404);
   expect((await page.request.get("/en/rooms/%00")).status()).toBe(404);
+  for (const path of ["booking/%E0%A4%A", "booking/%ff.x", "%E0%A4%A", "rooms/%E0%A4%A", "admin/%E0%A4%A"])
+    expect((await page.request.get(`/en/${path}`)).status(), path).toBe(404);
+  for (const path of ["/%E0%A4%A", "/api/%E0%A4%A"]) expect((await page.request.get(path)).status(), path).toBe(400);
+  expect((await page.request.get("/images/f%6Fg.jpg")).status()).toBe(200); // encoded but fine
 
   await page.goto(`/en/rooms?in=${day(-5)}&out=${day(-4)}`);
   await expect(page.getByTestId("replaced")).toBeVisible();

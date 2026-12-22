@@ -22,7 +22,7 @@ export default async function EmailPage({ params }: PageProps<"/[locale]/booking
     <div className="wrap max-w-3xl pt-12">
       <h1 className="title">{t.emailPage.title}</h1>
       {mail?.status === "pending" && <Poll every={5000} />}
-      {mail ? (
+      {mail?.status === "cancelled" ? <p className="mt-6">{t.emailPage.cancelled}</p> : mail ? (
         <>
           <p className="notice mt-6">
             {mail.status === "simulated"

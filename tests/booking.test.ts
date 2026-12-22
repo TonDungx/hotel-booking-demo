@@ -2,22 +2,24 @@ import pg from "pg";
 import Stripe from "stripe";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
+import { POST as emailApi } from "@/app/api/admin/email/route";
 import { POST as refundApi } from "@/app/api/admin/refund/route";
 import { POST as webhook } from "@/app/api/stripe/webhook/route";
-import { createBooking, getBooking, refundBooking } from "@/lib/booking";
+import { createBooking, getBooking, MAX_HOLDS, refundBooking } from "@/lib/booking";
 import { addDays, isDate, readStay, today } from "@/lib/dates";
 import { asUser, pool } from "@/lib/db";
 import { createCheckout, refundPayment, signedPaidEvent } from "@/lib/payments";
 import { createSession, demoStaff, readSession } from "@/lib/session";
 
 const refundDelay = vi.hoisted(() => ({ ms: 0 }));
+const stripe = vi.hoisted(() => ({ client: undefined as import("stripe").default | undefined }));
 vi.mock("@/lib/payments", async (original) => {
   const real = await original<typeof import("@/lib/payments")>();
   return {
     ...real,
-    refundPayment: async (...args: Parameters<typeof real.refundPayment>) => {
+    refundPayment: async (ref: string, client = stripe.client) => {
       await sleep(refundDelay.ms);
-      return real.refundPayment(...args);
+      return real.refundPayment(ref, client);
     },
   };
 });
@@ -29,6 +31,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   refundDelay.ms = 0;
+  stripe.client = undefined;
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -63,6 +66,57 @@ async function idleTransactions() {
   await db.end();
   return rows[0].n as number;
 }
+
+type FakeRefund = { id: string; amount: number; status: string };
+/**
+ * Stripe's refund endpoints as its documentation describes them: the first answer to a key is
+ * repeated, a 500 included; a key in use gets a 409; a payment is never refunded beyond its amount.
+ * fail: how many times a new request answers 500. hidden: the refund happens behind that 500.
+ */
+function fakeStripe({ refunds = [] as FakeRefund[], fail = 0, hidden = false, delay = 0 } = {}) {
+  const paid = 6_800_000;
+  const saved = new Map<string, { status: number; body: unknown }>();
+  const running = new Set<string>();
+  const keys: string[] = [];
+  const error = (status: number, code: string, type = "invalid_request_error") => ({ status, body: { error: { type, code, message: code } } });
+  async function create(key: string) {
+    await sleep(delay);
+    const left = paid - refunds.filter((r) => r.status !== "failed").reduce((n, r) => n + r.amount, 0);
+    const broken = fail-- > 0;
+    if (broken && !hidden) return error(500, "", "api_error");
+    if (!left) return error(400, "charge_already_refunded");
+    const refund = { id: `re_${refunds.length}`, object: "refund", amount: left, status: "succeeded" };
+    refunds.unshift(refund);
+    return broken ? error(500, "", "api_error") : { status: 200, body: { ...refund } };
+  }
+  stripe.client = new Stripe("sk_test_x", {
+    httpClient: Stripe.createFetchHttpClient(async (url: unknown, init?: RequestInit) => {
+      const path = new URL(String(url)).pathname;
+      if (init?.method !== "POST")
+        return Response.json(path.startsWith("/v1/payment_intents/") ? { id: "pi_1", amount_received: paid } : { object: "list", data: refunds });
+      const key = new Headers(init.headers).get("idempotency-key")!;
+      keys.push(key);
+      const old = saved.get(key);
+      if (old) return Response.json(old.body, { status: old.status, headers: { "idempotent-replayed": "true" } });
+      if (running.has(key)) { const e = error(409, "idempotency_key_in_use", "idempotency_error"); return Response.json(e.body, { status: e.status }); }
+      running.add(key);
+      const answer = await create(key);
+      running.delete(key);
+      saved.set(key, answer);
+      return Response.json(answer.body, { status: answer.status });
+    }),
+  });
+  return { refunds, saved, keys };
+}
+/** A confirmed booking paid with the fake Stripe payment. */
+async function paidBooking() {
+  const id = await createBooking(stay(10, 12));
+  await webhook(signedPaidEvent(id, { eventId: "evt_1", paymentRef: "pi_1" }));
+  expect(await status(id)).toBe("confirmed");
+  return id;
+}
+const post = (api: typeof refundApi, bookingId: string) =>
+  api(new Request("http://x", { method: "POST", body: JSON.stringify({ bookingId }) }));
 
 const signed = (body: string) =>
   new Request("http://x", {
@@ -195,10 +249,10 @@ test("bad input is refused", async () => {
 
 test("refund works once, and only for a confirmed booking", async () => {
   const id = await createBooking(stay(10, 12));
-  expect(await refundBooking(id)).toBe(false);
+  expect(await refundBooking(id)).toBe("not_confirmed");
   await webhook(signedPaidEvent(id));
-  expect(await refundBooking(id)).toBe(true);
-  expect(await refundBooking(id)).toBe(false);
+  expect(await refundBooking(id)).toBe("refunded");
+  expect(await refundBooking(id)).toBe("already_refunded");
   await webhook(signedPaidEvent(id, { eventId: "evt_again" }));
   expect(await status(id)).toBe("refunded");
 });
@@ -231,7 +285,7 @@ test("a slow mail service holds no database connection and does not delay a refu
   expect(await idleTransactions()).toBe(0);
   const start = Date.now();
   await pool.query("select 1");
-  expect(await refundBooking(ids[0])).toBe(true);
+  expect(await refundBooking(ids[0])).toBe("refunded");
   expect(Date.now() - start).toBeLessThan(1000);
 
   expect((await Promise.all(hooks)).map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
@@ -320,8 +374,167 @@ test("a slow refund holds no database connection, and a double click refunds onc
   const both = [refundBooking(id), refundBooking(id)];
   await sleep(300);
   expect(await idleTransactions()).toBe(0);
-  expect((await Promise.all(both)).sort()).toEqual([false, true]);
+  expect((await Promise.all(both)).sort()).toEqual(["already_refunded", "refunded"]);
   expect(await status(id)).toBe("refunded");
+});
+
+test("refunded before the email went out: the email is cancelled for good", async () => {
+  const id = await createBooking(stay(10, 12));
+  const calls = fakeResend(async () => Response.json({ statusCode: 500, name: "application_error", message: "down" }, { status: 500 }));
+  expect((await webhook(signedPaidEvent(id, { eventId: "evt_1" }))).status).toBe(503);
+  await refundBooking(id);
+  expect(await getBooking(id)).toMatchObject({ status: "refunded", email_status: "cancelled" });
+  await forgetClaim();
+  expect((await webhook(signedPaidEvent(id, { eventId: "evt_1" }))).status).toBe(200);
+  expect((await post(emailApi, id)).status).toBe(409);
+  expect(calls).toHaveLength(1);
+  expect(await emailStatus(id)).toBe("cancelled");
+});
+
+test("refunded while the mail service is answering: the final status is what really happened", async () => {
+  for (const [answer, want] of [[200, "sent"], [500, "cancelled"]] as const) {
+    const id = await createBooking(stay(10, 12));
+    const calls = fakeResend(async () => { await sleep(300); return Response.json({ id: "email_1", statusCode: answer, message: "x" }, { status: answer }); });
+    const hook = webhook(signedPaidEvent(id));
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    await refundBooking(id);
+    expect((await hook).status).toBe(200);
+    expect(await emailStatus(id)).toBe(want);
+  }
+});
+
+test("staff can send a refused or stuck email again, once per press", async () => {
+  const id = await createBooking(stay(10, 12));
+  const refused = () => Response.json({ statusCode: 422, name: "validation_error", message: "no" }, { status: 422 });
+  const down = () => Response.json({ statusCode: 500, name: "application_error", message: "down" }, { status: 500 });
+  const answers = [refused, down, () => Response.json({ id: "email_1" })];
+  const calls = fakeResend(async (_, n) => { await sleep(100); return answers[n - 1](); });
+  await webhook(signedPaidEvent(id));
+  expect(await emailStatus(id)).toBe("failed");
+
+  // Two people press at once: one attempt. It ends without a clear answer.
+  expect((await Promise.all([post(emailApi, id), post(emailApi, id)])).map((r) => r.status)).toEqual([409, 409]);
+  expect(calls).toHaveLength(2);
+  expect(await emailStatus(id)).toBe("pending");
+  await forgetClaim();
+  expect((await post(emailApi, id)).status).toBe(200);
+  expect((await post(emailApi, id)).status).toBe(200); // already sent, nothing goes out
+  expect(await emailStatus(id)).toBe("sent");
+  // A refused email gets a new key. An unclear one keeps its key, so Resend can drop a repeat.
+  expect(calls.map((c) => c.key)).toEqual([`confirmation-${id}`, `confirmation-${id}-1`, `confirmation-${id}-1`]);
+});
+
+test("the server stopped after the refund and Stripe has forgotten the key: the booking catches up", async () => {
+  const { refunds } = fakeStripe({ refunds: [{ id: "re_old", amount: 6_800_000, status: "succeeded" }] });
+  const id = await paidBooking();
+  expect(await (await post(refundApi, id)).json()).toEqual({ status: "refunded" });
+  expect(await status(id)).toBe("refunded");
+  expect(refunds).toHaveLength(1);
+});
+
+test("Stripe keeps repeating a saved 500: the next press gets through, and pays once", async () => {
+  const { refunds, keys } = fakeStripe({ fail: 1 });
+  const id = await paidBooking();
+  await expect(refundBooking(id)).rejects.toThrow();
+  expect(await status(id)).toBe("confirmed");
+  expect(await refundBooking(id)).toBe("refunded");
+  expect(refunds).toHaveLength(1);
+  expect(keys.slice(0, 2)).toEqual(["refund-pi_1", "refund-pi_1"]); // the same key first, a new one only after a repeated answer
+  expect(keys[2]).toMatch(/^refund-pi_1-.{36}$/);
+});
+
+test("a 500 that hides a finished refund counts as refunded", async () => {
+  const { refunds } = fakeStripe({ fail: 1, hidden: true });
+  const id = await paidBooking();
+  expect(await refundBooking(id)).toBe("refunded");
+  expect(refunds).toHaveLength(1);
+});
+
+test("a refund that failed at the bank, or covered only a part, does not count as refunded", async () => {
+  const failed = fakeStripe({ refunds: [{ id: "re_failed", amount: 6_800_000, status: "failed" }] });
+  failed.saved.set("refund-pi_1", { status: 200, body: { id: "re_failed", status: "succeeded" } });
+  const first = await paidBooking();
+  expect(await refundBooking(first)).toBe("refunded");
+  expect(failed.refunds.map((r) => r.status)).toEqual(["succeeded", "failed"]);
+
+  const part = fakeStripe({ refunds: [{ id: "re_part", amount: 800_000, status: "succeeded" }] });
+  const id = await createBooking(stay(14, 16));
+  await webhook(signedPaidEvent(id, { paymentRef: "pi_1" }));
+  expect(await refundBooking(id)).toBe("refunded");
+  expect(part.refunds.map((r) => r.amount)).toEqual([6_000_000, 800_000]);
+});
+
+test("three managers refund at once: one refund, and each gets a true answer", async () => {
+  const { refunds } = fakeStripe({ delay: 300 });
+  const id = await paidBooking();
+  const res = await Promise.all([1, 2, 3].map(() => post(refundApi, id)));
+  const answers = await Promise.all(res.map(async (r) => `${r.status} ${(await r.json()).status}`));
+  expect(answers.sort()).toEqual(["200 refunded", "409 busy", "409 busy"]);
+  expect(await (await post(refundApi, id)).json()).toEqual({ status: "already_refunded" });
+  expect(refunds).toHaveLength(1);
+});
+
+test("the automatic refund for a late payment also gets past a saved 500", async () => {
+  const { refunds } = fakeStripe({ fail: 1 });
+  const id = await createBooking(stay(10, 12));
+  await pool.query("update bookings set status = 'expired' where id = $1", [id]);
+  const event = () => webhook(signedPaidEvent(id, { eventId: "evt_1", paymentRef: "pi_1" }));
+  await expect(event()).rejects.toThrow();
+  expect((await event()).status).toBe(200);
+  expect(await status(id)).toBe("refunded");
+  expect(refunds).toHaveLength(1);
+});
+
+test("the same form sent again gets the same hold, even five times at once", async () => {
+  const formKey = crypto.randomUUID();
+  const send = (more = {}) => createBooking({ ...stay(10, 12), formKey, ...more });
+  const id = await send();
+  expect(await Promise.all([1, 2, 3, 4, 5].map(() => send()))).toEqual(Array(5).fill(id));
+  expect(await count("bookings")).toBe(1);
+
+  // Other details are another booking: a key alone never opens the one it was used for.
+  const other = await send({ email: "someone@example.com" });
+  expect(other).not.toBe(id);
+  expect((await getBooking(other))!.guest_email).toBe("someone@example.com");
+  await expect(send({ guests: 3 })).rejects.toThrow("SOLD_OUT");
+
+  // A hold that ran out or was paid for is finished, so the form starts a new one.
+  await pool.query("update bookings set expires_at = now() - interval '1 second' where id = $1", [id]);
+  const again = await send();
+  expect(again).not.toBe(id);
+  await webhook(signedPaidEvent(again));
+  await expect(send()).rejects.toThrow("SOLD_OUT");
+});
+
+test("a hold left without a checkout by a stopped server is replaced, not returned", async () => {
+  const formKey = crypto.randomUUID();
+  const id = await createBooking({ ...stay(10, 12), formKey });
+  await pool.query("update bookings set checkout_url = null where id = $1", [id]);
+  expect(await createBooking({ ...stay(10, 12), formKey })).toBe(id); // may still be on its way
+  await pool.query("update bookings set created_at = now() - interval '3 minutes' where id = $1", [id]);
+  const next = await createBooking({ ...stay(10, 12), formKey });
+  expect(next).not.toBe(id);
+  expect(await status(id)).toBe("cancelled");
+  expect((await getBooking(next))!.checkout_url).toBeTruthy();
+});
+
+test("one address cannot hold more than a few unpaid rooms, and others are not affected", async () => {
+  const hold = (address: string | null, formKey?: string) => createBooking({ ...stay(10, 12, "garden"), address, formKey });
+  const formKey = crypto.randomUUID();
+  const first = await hold("203.0.113.7", formKey);
+  const rest = await Promise.allSettled(Array.from({ length: 9 }, () => hold("203.0.113.7")));
+  expect(rest.filter((r) => r.status === "fulfilled")).toHaveLength(MAX_HOLDS - 1);
+  expect(rest.filter((r) => r.status === "rejected" && r.reason.message === "TOO_MANY")).toHaveLength(10 - MAX_HOLDS);
+  expect(await hold("203.0.113.7", formKey)).toBe(first); // a repeat is not one more hold
+
+  await hold("203.0.113.8");
+  await hold(null);
+  await webhook(signedPaidEvent(first)); // paying frees a place
+  const next = await hold("203.0.113.7");
+  await expect(hold("203.0.113.7")).rejects.toThrow("TOO_MANY");
+  await pool.query("update bookings set expires_at = now() - interval '1 second' where id = $1", [next]);
+  await hold("203.0.113.7");
+  expect(JSON.stringify((await pool.query("select * from bookings")).rows)).not.toContain("203.0.113");
 });
 
 test("ids that only look like UUIDs, and empty bodies, are refused without a crash", async () => {
@@ -389,14 +602,14 @@ test("Stripe requests: whole dong, booking id, over 30 minutes, idempotent refun
   const client = new Stripe("sk_test_x", {
     httpClient: Stripe.createFetchHttpClient(async (url: unknown, init?: RequestInit) => {
       calls.push({ url: String(url), body: new URLSearchParams(String(init?.body)), key: new Headers(init?.headers).get("idempotency-key") });
-      return Response.json({ id: "x", url: "https://checkout.stripe.com/c/x" });
+      return Response.json({ id: "x", url: "https://checkout.stripe.com/c/x", amount_received: 6_800_000, data: [] });
     }),
   });
   const b = (await getBooking(await createBooking(stay(10, 12))))!;
   expect(await createCheckout(b, client)).toBe("https://checkout.stripe.com/c/x");
   await refundPayment("pi_123", client);
 
-  const [checkout, refund] = calls;
+  const [checkout, refund] = calls.filter((c) => c.key);
   expect(checkout.url).toContain("/v1/checkout/sessions");
   expect(checkout.body.get("line_items[0][price_data][unit_amount]")).toBe("6800000");
   expect(checkout.body.get("line_items[0][price_data][currency]")).toBe("vnd");

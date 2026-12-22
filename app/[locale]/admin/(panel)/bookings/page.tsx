@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { RefundButton } from "@/components/RefundButton";
+import { ActionButton } from "@/components/ActionButton";
 import { requireStaff } from "@/lib/admin";
 import type { Booking } from "@/lib/booking";
 import { asUser } from "@/lib/db";
@@ -51,18 +51,21 @@ export default async function Bookings({ params, searchParams }: PageProps<"/[lo
             {rows.map((b) => (
               <tr key={b.id} data-id={b.id} className="border-t border-line max-md:grid max-md:grid-cols-[3.5rem_1fr] max-md:p-3 md:*:p-3 max-md:[&>*:not(:first-child)]:col-start-2">
                 <td className="font-semibold">{b.number}</td>
-                <td className="wrap-anywhere max-md:row-start-1">{b.guest_email}</td>
+                <td className="wrap-anywhere max-md:row-start-1 md:min-w-48">{b.guest_email}</td>
                 <td>{showDate(b.check_in, locale)} – {showDate(b.check_out, locale)}</td>
                 <td className="tabular-nums">{money(b.total_vnd, locale)}</td>
-                <td className="font-semibold">{t.status[b.status]}</td>
-                <td className="text-moss max-md:empty:hidden">{b.email_status && t.emailStatus[b.email_status as keyof typeof t.emailStatus]}</td>
+                <td className="font-semibold md:whitespace-nowrap">{t.status[b.status]}</td>
+                <td className="text-moss max-md:empty:hidden">
+                  {b.email_status && t.emailStatus[b.email_status as keyof typeof t.emailStatus]}
+                  {b.status === "confirmed" && (b.email_status === "failed" || b.email_status === "pending") && (
+                    <ActionButton url="/api/admin/email" id={b.id} label={t.resend} busy={t.resending} messages={t.resendResult} />
+                  )}
+                </td>
                 {staff.role === "manager" && (
                   <td className="max-md:empty:hidden">
                     {b.status === "confirmed" && (
-                      <RefundButton id={b.id} text={{
-                        label: t.refund, busy: t.refunding, failed: t.refundFailed,
-                        confirm: fill(t.refundConfirm, { price: money(b.total_vnd, locale), guest: b.guest_email, number: b.number }),
-                      }} />
+                      <ActionButton url="/api/admin/refund" id={b.id} label={t.refund} busy={t.refunding} messages={t.refundResult}
+                        confirm={fill(t.refundConfirm, { price: money(b.total_vnd, locale), guest: b.guest_email, number: b.number })} />
                     )}
                   </td>
                 )}

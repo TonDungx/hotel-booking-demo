@@ -33,9 +33,12 @@ Stripe webhook    -> signature check
 - **The database prevents double booking.** An `EXCLUDE` constraint on room and date range rejects overlaps, whatever the application code does. Checking out and checking in on the same day is allowed.
 - **Holds take turns.** Concurrent inserts against an exclusion constraint can deadlock. With 20 simultaneous guests, some rounds took 17 to 19 seconds and most guests got a deadlock error. An advisory lock inside `create_hold()` removes that; the test runs ten rounds.
 - **Only the webhook confirms.** The thank-you page reads the status. Opening its address does nothing.
-- **A repeated webhook finishes the job.** If the server stopped between confirming and emailing, or a refund call failed, Stripe gets no success answer and delivers the event again. That delivery does the missing step. If Resend refuses an email (a bad address, for example), the booking stays confirmed, the failure shows in the admin panel, and the email is not tried again.
+- **A repeated webhook finishes the job.** If the server stopped between confirming and emailing, or a refund call failed, Stripe gets no success answer and delivers the event again. That delivery does the missing step.
 - **One email per booking.** A delivery claims the email and saves the claim before it calls Resend, so no database connection or lock is held while Resend answers. Other copies of the event get a 503 until the email is done, which makes Stripe deliver again later. The call may take 15 seconds; a claim older than 2 minutes is taken over by the next delivery.
-- **No answer is not a refusal.** After a timeout or a Resend outage the email stays "pending" and the next delivery repeats it with the same content and idempotency key, which Resend honours for 24 hours. A repeat later than that could send a second email. If Stripe has stopped delivering the event, the email stays pending.
+- **No answer is not a refusal.** After a timeout or a Resend outage the email stays "Sending" and is repeated with the same content and idempotency key, which Resend honours for 24 hours. A repeat later than that could send a second email. An email Resend refuses is marked "Failed". Staff can send either kind again from the bookings list. If the booking is refunded first, the email is cancelled.
+- **Stripe decides what is refunded.** Stripe repeats its first answer to an idempotency key, a 500 included, and forgets the key after a day or more. So the server reads the payment's refunds from Stripe before each attempt, and again after an unclear answer. If the money is already back, the booking just catches up. If Stripe only repeats an old answer that led to no refund, the server asks again with a new key; Stripe never refunds more than is left of a payment.
+- **The same form gives the same hold.** The form makes a random key, and a unique index stores a hash of the key and the details entered. If the connection drops after the room was held, pressing the button again opens that booking instead of holding a second room.
+- **A few unpaid holds per address.** One internet address can have 5 rooms waiting for payment at a time. Paying, or running out of time, frees a place. Only a keyed hash of the address is stored.
 - **Prices come from the database.** The form never sends an amount that the server uses. VND has no decimals, so amounts are not multiplied by 100.
 - **Roles are enforced twice.** Admin pages and APIs check the role, and staff queries run as the Supabase `authenticated` role, so row level security applies to them as well. No role can write to bookings directly.
 - **Expired holds need no cron.** They are released when the next guest asks for a room.
@@ -89,15 +92,15 @@ npm run build && npx playwright install chromium && npm run test:e2e
 
 `PW_CHANNEL=chrome npm run test:e2e` uses an installed Chrome instead of the Playwright download.
 
-Results on 22 December 2026, on a Windows 11 laptop with 16 GB of RAM:
+Results on 23 December 2026, on a Windows 11 laptop with 16 GB of RAM:
 
 | Check | Result |
 |---|---|
-| Vitest | 30 of 30 passed |
-| Playwright, production build, Chrome | 17 of 17 passed |
+| Vitest | 42 of 42 passed |
+| Playwright, production build, Chrome | 21 of 21 passed |
 | 20 guests race for the last room, 10 rounds | 1 booking and 19 "sold out" every round |
 | Same webhook event three times | 1 booking, 1 email |
-| Lighthouse mobile performance, 3 runs per page | Home 100, 100, 100. Rooms 99, 99, 99. Room detail 100, 99, 100 |
+| Lighthouse mobile performance, 3 runs per page | Home 100, 100, 98. Rooms 100, 100, 99. Room detail 100, 100, 99 |
 
 The browser test pays through the simulated checkout. Paying with a Stripe test card has not been run, because it needs a Stripe account.
 
@@ -110,7 +113,9 @@ npx lighthouse@13.9.1 http://localhost:3101/vi --chrome-flags="--headless=new" -
 ## Limits
 
 - Not yet run against live Stripe, Resend, Supabase or Sentry accounts.
-- Anyone can hold rooms by submitting the form repeatedly. A public launch needs a rate limit or a CAPTCHA.
+- The hold limit reads `x-forwarded-for`, which Vercel overwrites so that visitors cannot fake it. Behind another proxy, make sure it does the same. Someone with many addresses can still get around the limit; a CAPTCHA would be the next step.
+- Guests who share one address, such as an office, share its 5 unpaid holds.
+- Refunds made in the Stripe dashboard are not picked up until a manager presses "Refund" on the booking.
 - The bookings list shows the latest 100.
 
 ## Photos

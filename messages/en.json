@@ -67,7 +67,9 @@
     "note": "We hold the room for 35 minutes while you pay. Nothing is charged at this step.",
     "SOLD_OUT": "The last room of this kind was just taken for your dates. Change the dates or look at another room.",
     "INVALID": "Something is not right. Check the dates, the number of guests and your email.",
-    "ERROR": "The room could not be held. Check your connection and try again in a few minutes."
+    "ERROR": "The room could not be held. Try again in a few minutes.",
+    "TOO_MANY": "Your internet connection already has several rooms waiting for payment. Pay for one, or wait for a hold to run out, then try again.",
+    "UNSURE": "The connection dropped, so we cannot tell whether the room is held. When you are back online, press “Hold this room” again. If it was held, you will go to that same booking."
   },
   "booking": {
     "title": "Your booking",
@@ -108,7 +110,8 @@
   },
   "emailPage": {
     "title": "Confirmation email",
-    "none": "There is no email for this booking yet. It is written once the payment goes through."
+    "none": "There is no email for this booking yet. It is written once the payment goes through.",
+    "cancelled": "The confirmation email was not sent, because this booking was refunded."
   },
   "email": {
     "subject": "Your booking at Dốc Sương, {date}",
@@ -228,11 +231,24 @@
       "sent": "Sent",
       "simulated": "Simulated",
       "failed": "Failed",
-      "pending": "Sending"
+      "pending": "Sending",
+      "cancelled": "Not sent"
+    },
+    "resend": "Send again",
+    "resending": "Sending again",
+    "resendResult": {
+      "pending": "We cannot tell yet whether the email went out. Wait 2 minutes and try again.",
+      "failed": "Not sent. Check the guest's email address and the Resend settings.",
+      "not_confirmed": "This booking is no longer confirmed, so no email is sent."
     },
     "refund": "Refund",
     "refundConfirm": "Refund {price} to {guest} and release room {number}?",
-    "refundFailed": "The refund did not go through. Reload the page and try again.",
+    "refundResult": {
+      "busy": "This booking is being refunded right now. Reload in a few seconds to see the result.",
+      "already_refunded": "This booking was already refunded.",
+      "not_confirmed": "Only a confirmed booking can be refunded. Reload to see its current status.",
+      "failed": "We cannot tell whether the refund went through. Press again: the guest is never refunded twice."
+    },
     "refunding": "Refunding",
     "managerOnly": "Only a manager can change prices, edit content and refund. You are viewing as a receptionist.",
     "empty": "No bookings with this status.",

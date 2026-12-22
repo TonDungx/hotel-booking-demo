@@ -21,6 +21,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
   const paid = (await searchParams).paid === "1";
   const status = b.status === "hold" && b.expires_at < new Date() ? "expired" : b.status;
   const price = money(b.total_vnd, locale);
+  const email = b.email_status && b.email_status !== "cancelled";
   const over = status === "expired" || status === "cancelled" || status === "refunded";
 
   return (
@@ -38,10 +39,10 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
         {status === "expired" && <Poll every={10_000} />}
         {/* The booking is confirmed a moment before its email is written. */}
         {status === "confirmed" && !b.email_status && <Poll every={5000} />}
-        {(over || b.email_status) && (
+        {(over || email) && (
           <div className="mt-6 flex flex-wrap gap-3">
             {over && <Link href={`/${locale}/rooms`} className="btn">{t.booking.again}</Link>}
-            {b.email_status && (
+            {email && (
               <Link href={`/${locale}/booking/${b.id}/email`} className={`btn ${over ? "btn-quiet" : ""}`}>{t.booking.viewEmail}</Link>
             )}
           </div>

@@ -2,7 +2,8 @@ import Stripe from "stripe";
 import { appUrl, requireSimulation, usesStripe } from "./config";
 import type { Booking } from "./booking";
 
-const stripe = () => new Stripe(process.env.STRIPE_SECRET_KEY!);
+// Short enough that a hold still without a checkout after 2 minutes has been abandoned (see createBooking).
+const stripe = () => new Stripe(process.env.STRIPE_SECRET_KEY!, { timeout: 20_000, maxNetworkRetries: 1 });
 
 export function webhookSecret() {
   if (process.env.STRIPE_WEBHOOK_SECRET) return process.env.STRIPE_WEBHOOK_SECRET;
@@ -45,11 +46,48 @@ export async function createCheckout(b: Booking, client?: Stripe): Promise<strin
   return session.url!;
 }
 
-/** Safe to repeat: the idempotency key makes Stripe return the first refund again. */
+/** Whether Stripe has already given the whole payment back. Failed and cancelled refunds do not count. */
+async function isRefunded(ref: string, client: Stripe) {
+  const [payment, refunds] = await Promise.all([
+    client.paymentIntents.retrieve(ref),
+    client.refunds.list({ payment_intent: ref, limit: 100 }),
+  ]);
+  const back = refunds.data
+    .filter((r) => r.status !== "failed" && r.status !== "canceled")
+    .reduce((sum, r) => sum + r.amount, 0);
+  return back > 0 && back >= payment.amount_received;
+}
+
+/**
+ * Gives the whole payment back once, however often it is called. Returns when the money is on its way.
+ * Stripe repeats its first answer to an idempotency key for at least 24 hours, a 500 included, and
+ * forgets the key later. So Stripe's own list of refunds decides, and a saved answer that did not
+ * lead to a refund is replaced by a request with a new key. That cannot pay twice: Stripe never
+ * refunds more than is left of a payment.
+ */
 export async function refundPayment(ref: string, client?: Stripe) {
   if (ref.startsWith("sim_")) return; // simulated or seeded payment, no money moved
-  await (client ?? stripe()).refunds.create({ payment_intent: ref }, { idempotencyKey: `refund-${ref}` });
+  const s = client ?? stripe();
+  if (await isRefunded(ref, s)) return;
+
+  /** Returns whether the answer was only a saved copy of an earlier one. */
+  const refund = async (idempotencyKey: string) => {
+    let headers: Record<string, string> | undefined;
+    try {
+      headers = (await s.refunds.create({ payment_intent: ref }, { idempotencyKey, maxNetworkRetries: 0 })).lastResponse.headers;
+    } catch (e) {
+      headers = e instanceof Stripe.errors.StripeError ? e.headers : undefined;
+      // The refund may exist all the same: an earlier one, or one behind a 500 or a lost answer.
+      if (headers?.["idempotent-replayed"] !== "true" && !(await isRefunded(ref, s))) throw e;
+    }
+    return headers?.["idempotent-replayed"] === "true";
+  };
+  if ((await refund(`refund-${ref}`)) && !(await isRefunded(ref, s))) await refund(`refund-${ref}-${crypto.randomUUID()}`);
 }
+
+/** Someone else's refund of the same payment is running at this moment. */
+export const isRefundBusy = (e: unknown) =>
+  e instanceof Stripe.errors.StripeError && (e.code === "idempotency_key_in_use" || e.code === "lock_timeout");
 
 /** The event Stripe would send, signed the way Stripe signs it. Used by the simulated checkout and the tests. */
 export function signedPaidEvent(bookingId: string, opts: { eventId?: string; paymentRef?: string; secret?: string } = {}) {

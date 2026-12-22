@@ -67,7 +67,9 @@
     "note": "Phòng được giữ 35 phút để bạn trả tiền. Chưa trừ tiền ở bước này.",
     "SOLD_OUT": "Vừa hết phòng loại này cho ngày bạn chọn. Hãy đổi ngày hoặc xem loại phòng khác.",
     "INVALID": "Có thông tin chưa đúng. Kiểm tra lại ngày, số khách và email.",
-    "ERROR": "Chưa giữ được phòng. Kiểm tra mạng rồi thử lại sau ít phút."
+    "ERROR": "Chưa giữ được phòng. Hãy thử lại sau ít phút.",
+    "TOO_MANY": "Mạng bạn đang dùng đã giữ nhiều phòng mà chưa trả tiền. Hãy trả tiền cho phòng đang giữ, hoặc chờ hết giờ giữ rồi thử lại.",
+    "UNSURE": "Mất kết nối nên chưa rõ phòng đã được giữ hay chưa. Khi có mạng, bấm “Giữ phòng” lần nữa. Nếu phòng đã được giữ, bạn sẽ được đưa tới đúng đơn đó."
   },
   "booking": {
     "title": "Đơn đặt phòng",
@@ -108,7 +110,8 @@
   },
   "emailPage": {
     "title": "Email xác nhận",
-    "none": "Chưa có email nào cho đơn này. Email được tạo sau khi thanh toán xong."
+    "none": "Chưa có email nào cho đơn này. Email được tạo sau khi thanh toán xong.",
+    "cancelled": "Email xác nhận không được gửi vì đơn này đã được hoàn tiền."
   },
   "email": {
     "subject": "Xác nhận đặt phòng Dốc Sương, {date}",
@@ -228,11 +231,24 @@
       "sent": "Đã gửi",
       "simulated": "Giả lập (simulated)",
       "failed": "Gửi lỗi",
-      "pending": "Đang gửi"
+      "pending": "Đang gửi",
+      "cancelled": "Không gửi"
+    },
+    "resend": "Gửi lại",
+    "resending": "Đang gửi lại",
+    "resendResult": {
+      "pending": "Chưa rõ email đã gửi được chưa. Hãy chờ 2 phút rồi thử lại.",
+      "failed": "Chưa gửi được. Kiểm tra địa chỉ email của khách và cài đặt Resend.",
+      "not_confirmed": "Đơn này không còn ở trạng thái đã xác nhận nên không gửi email."
     },
     "refund": "Hoàn tiền",
     "refundConfirm": "Hoàn {price} cho {guest} và nhả phòng {number}?",
-    "refundFailed": "Chưa hoàn được tiền. Tải lại trang rồi thử lại.",
+    "refundResult": {
+      "busy": "Đơn này đang được hoàn tiền. Tải lại trang sau ít giây để xem kết quả.",
+      "already_refunded": "Đơn này đã được hoàn tiền trước đó.",
+      "not_confirmed": "Chỉ hoàn được tiền cho đơn đã xác nhận. Tải lại trang để xem trạng thái mới.",
+      "failed": "Chưa rõ tiền đã được hoàn hay chưa. Hãy bấm lại: khách không bị hoàn hai lần."
+    },
     "refunding": "Đang hoàn tiền",
     "managerOnly": "Chỉ quản lý được sửa giá, sửa nội dung và hoàn tiền. Bạn đang xem với vai trò lễ tân.",
     "empty": "Không có đơn nào ở trạng thái này.",

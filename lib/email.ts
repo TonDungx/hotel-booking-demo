@@ -1,5 +1,5 @@
 import { Resend } from "resend";
-import type { Booking } from "./booking";
+import { getBooking, type Booking } from "./booking";
 import { appUrl, requireSimulation } from "./config";
 import { nightsBetween } from "./dates";
 import { pool } from "./db";
@@ -38,8 +38,10 @@ export function confirmationEmail(b: Booking) {
  * A claim older than 2 minutes, longer than the call may take, belongs to a server that stopped or
  * got no clear answer. The next delivery takes it over and repeats the stored email under the same
  * key, and Resend drops a repeat of a key for 24 hours.
+ * retryFailed is for staff: it also takes over an email Resend refused, under a new key.
+ * A booking that is no longer confirmed gets no email.
  */
-export async function sendConfirmation(b: Booking): Promise<boolean> {
+export async function sendConfirmation(b: Booking, retryFailed = false): Promise<boolean> {
   const { subject, html } = confirmationEmail(b);
   const key = process.env.RESEND_API_KEY;
   let status = key ? "pending" : "simulated";
@@ -54,19 +56,24 @@ export async function sendConfirmation(b: Booking): Promise<boolean> {
     }
   }
   const { rows: [mail] } = await pool.query(
-    `insert into emails (booking_id, recipient, subject, html, status, error) values ($1, $2, $3, $4, $5, $6)
-     on conflict (booking_id) do update set status = excluded.status, error = excluded.error, claimed_at = now()
-       where emails.status = 'pending' and emails.claimed_at < now() - interval '2 minutes'
-     returning recipient, subject, html`,
-    [b.id, b.guest_email, subject, html, status, error],
+    `insert into emails as e (booking_id, recipient, subject, html, status, error)
+     select id, $2, $3, $4, $5, $6 from bookings where id = $1 and status = 'confirmed' for share
+     on conflict (booking_id) do update set status = excluded.status, error = excluded.error, claimed_at = now(),
+         attempt = e.attempt + (e.status = 'failed')::int
+       where (e.status = 'pending' and e.claimed_at < now() - interval '2 minutes') or (e.status = 'failed' and $7)
+     returning recipient, subject, html, attempt`,
+    [b.id, b.guest_email, subject, html, status, error, retryFailed],
   );
-  if (!mail) return (await pool.query("select from emails where booking_id = $1 and status <> 'pending'", [b.id])).rowCount === 1;
+  if (!mail) {
+    const now = await getBooking(b.id);
+    return now?.status !== "confirmed" || (now.email_status ?? "pending") !== "pending";
+  }
   if (!key) return true;
 
   try {
     const r = await new Resend(key).emails.send(
       { from: process.env.EMAIL_FROM || "onboarding@resend.dev", to: mail.recipient, subject: mail.subject, html: mail.html },
-      { idempotencyKey: `confirmation-${b.id}`, signal: AbortSignal.timeout(15_000) },
+      { idempotencyKey: `confirmation-${b.id}${mail.attempt ? `-${mail.attempt}` : ""}`, signal: AbortSignal.timeout(15_000) },
     );
     if (r.error) {
       error = r.error.message;
@@ -78,6 +85,10 @@ export async function sendConfirmation(b: Booking): Promise<boolean> {
     error = String(e);
   }
   if (error) console.error("confirmation email", status, b.id, error);
-  await pool.query("update emails set status = $2, error = $3 where booking_id = $1 and status = 'pending'", [b.id, status, error]);
-  return status !== "pending";
+  // A refund may have cancelled the email meanwhile. If it did go out, say so.
+  const { rowCount } = await pool.query(
+    "update emails set status = $2, error = $3 where booking_id = $1 and (status = 'pending' or (status = 'cancelled' and $2 = 'sent'))",
+    [b.id, status, error],
+  );
+  return status !== "pending" || !rowCount;
 }
