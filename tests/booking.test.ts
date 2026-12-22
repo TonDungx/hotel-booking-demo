@@ -51,17 +51,22 @@ test("an expired hold frees the room", async () => {
 });
 
 test("20 guests race for the last room: exactly one gets it", async () => {
-  await createBooking(stay(10, 12));
   // 20 real connections, so the requests truly overlap.
   const race = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 20 });
   const clients = await Promise.all(Array.from({ length: 20 }, () => race.connect()));
   const type = (await pool.query("select id from room_types where slug = 'attic'")).rows[0].id;
-  const raw = await Promise.allSettled(
-    clients.map((c) => c.query("select create_hold($1, $2, $3, 'race@example.com')", [type, day(10), day(12)])),
-  );
+  // Without the lock in create_hold this deadlocks in some rounds, so run several.
+  for (let round = 0; round < 10; round++) {
+    const from = 20 + round * 3;
+    await createBooking(stay(from, from + 2));
+    const all = await Promise.allSettled(
+      clients.map((c) => c.query("select create_hold($1, $2, $3, 'race@example.com')", [type, day(from), day(from + 2)])),
+    );
+    expect(all.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(all.filter((r) => r.status === "rejected" && r.reason.message === "SOLD_OUT")).toHaveLength(19);
+  }
   clients.forEach((c) => c.release());
   await race.end();
-  expect(raw.filter((r) => r.status === "fulfilled")).toHaveLength(1);
 });
 
 test("the same race through the app: one booking, 19 clear sold-out answers", async () => {
@@ -181,6 +186,7 @@ test("row level security: what each role can read and change", async () => {
     "update staff set role = 'manager'",
     "select confirm_booking('evt', gen_random_uuid())",
     "select create_hold(1, current_date, current_date + 1, 'a@example.com')",
+    "select take_free_room(1, current_date, current_date + 1, 'a@example.com')",
     "select reset_demo()",
     "select * from payment_events",
   ])
@@ -203,8 +209,8 @@ test("anonymous visitors can read room types and nothing else", async () => {
 test("Stripe requests: whole dong, booking id, over 30 minutes, idempotent refund", async () => {
   const calls: { url: string; body: URLSearchParams; key: string | null }[] = [];
   const client = new Stripe("sk_test_x", {
-    httpClient: Stripe.createFetchHttpClient(async (url: unknown, init: RequestInit) => {
-      calls.push({ url: String(url), body: new URLSearchParams(String(init.body)), key: new Headers(init.headers).get("idempotency-key") });
+    httpClient: Stripe.createFetchHttpClient(async (url: unknown, init?: RequestInit) => {
+      calls.push({ url: String(url), body: new URLSearchParams(String(init?.body)), key: new Headers(init?.headers).get("idempotency-key") });
       return Response.json({ id: "x", url: "https://checkout.stripe.com/c/x" });
     }),
   });

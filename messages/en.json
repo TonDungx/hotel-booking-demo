@@ -125,11 +125,31 @@
     "heading": "A day at Dốc Sương",
     "intro": "Everything below is included in the room price.",
     "schedule": [
-      { "time": "6:30 – 10:00", "name": "Breakfast", "text": "Warm bread, eggs, fruit from the garden and Cầu Đất coffee. To eat in your room, hang the card on your door the night before." },
-      { "time": "8:00 – 18:00", "name": "Bicycles to borrow", "text": "There are eight in the shed. Reception will draw you the least steep way down to the lake." },
-      { "time": "15:00 – 17:00", "name": "Afternoon tea", "text": "Artichoke tea and homemade preserves on the first-floor veranda. On rainy days it moves to the reading room." },
-      { "time": "18:00 – 21:00", "name": "Fire in the yard", "text": "Chairs, blankets and sweet potatoes to roast. Not lit when it rains." },
-      { "time": "All day", "name": "Reading room", "text": "About four hundred books in Vietnamese and English, with desks and wifi." }
+      {
+        "time": "6:30 – 10:00",
+        "name": "Breakfast",
+        "text": "Warm bread, eggs, fruit from the garden and Cầu Đất coffee. To eat in your room, hang the card on your door the night before."
+      },
+      {
+        "time": "8:00 – 18:00",
+        "name": "Bicycles to borrow",
+        "text": "There are eight in the shed. Reception will draw you the least steep way down to the lake."
+      },
+      {
+        "time": "15:00 – 17:00",
+        "name": "Afternoon tea",
+        "text": "Artichoke tea and homemade preserves on the first-floor veranda. On rainy days it moves to the reading room."
+      },
+      {
+        "time": "18:00 – 21:00",
+        "name": "Fire in the yard",
+        "text": "Chairs, blankets and sweet potatoes to roast. Not lit when it rains."
+      },
+      {
+        "time": "All day",
+        "name": "Reading room",
+        "text": "About four hundred books in Vietnamese and English, with desks and wifi."
+      }
     ],
     "goodHeading": "Good to know",
     "good": [
@@ -158,11 +178,6 @@
     "title": "There is no such page",
     "text": "The address may be mistyped, or the booking does not exist.",
     "home": "Go to the home page"
-  },
-  "error": {
-    "title": "This page ran into a problem",
-    "text": "Your data is safe. Try loading it again.",
-    "retry": "Load again"
   },
   "admin": {
     "title": "Hotel management",
@@ -205,7 +220,12 @@
     "total": "Total",
     "state": "Status",
     "email": "Confirmation email",
-    "emailStatus": { "sent": "Sent", "simulated": "Simulated", "failed": "Failed", "pending": "Sending" },
+    "emailStatus": {
+      "sent": "Sent",
+      "simulated": "Simulated",
+      "failed": "Failed",
+      "pending": "Sending"
+    },
     "refund": "Refund",
     "refundConfirm": "Refund {price} to {guest} and release room {number}?",
     "refundFailed": "The refund did not go through. Reload the page and try again.",

@@ -68,10 +68,6 @@ export async function createBooking(input: {
   ) throw new BookingError("INVALID");
 
   const id = await tx(async (db) => {
-    // Two inserts checking the same exclusion constraint at once can deadlock in PostgreSQL. The
-    // constraint still decides who gets the room; this lock only makes the others wait their turn.
-    // ponytail: one lock for the whole hotel, use one per room type if holds ever queue up.
-    await db.query("select pg_advisory_xact_lock(hashtext('create_hold'))");
     const hold = await db.query("select create_hold($1, $2, $3, $4) as id", [type.id, input.checkIn, input.checkOut, email]);
     await db.query("update bookings set guests = $2, locale = $3 where id = $1", [hold.rows[0].id, input.guests, input.locale]);
     return hold.rows[0].id as string;

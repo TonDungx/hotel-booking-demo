@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  --color-fog: #e8eff1;
+  --color-line: #c5d3d5;
+  --color-pine: #16352c;
+  --color-moss: #47605a;
+  --color-hydrangea: #4a4fa8;
+  --color-brass: #dfb158;
+  --font-display: var(--font-josefin), sans-serif;
+  --font-sans: var(--font-be), sans-serif;
+}
+
+@layer base {
+  html { background: var(--color-fog); color: var(--color-pine); }
+  body { font-family: var(--font-sans); line-height: 1.65; }
+  /* Vietnamese stacks marks above and below, so headings need more line height than English does. */
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.2; text-wrap: balance; }
+  :focus-visible { outline: 3px solid var(--color-hydrangea); outline-offset: 3px; border-radius: 4px; }
+}
+
+@layer components {
+  .wrap { width: 100%; max-width: 1240px; margin-inline: auto; padding-inline: 20px; }
+  .title { font-size: clamp(2.1rem, 1.5rem + 2.6vw, 3.5rem); }
+  .subtitle { font-size: clamp(1.6rem, 1.3rem + 1.3vw, 2.25rem); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 22px;
+    border-radius: 6px; background: var(--color-hydrangea); color: #fff; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover { background: #3a3f8f; }
+  .btn:disabled { opacity: 0.55; cursor: default; }
+  .btn-quiet { background: transparent; color: inherit; box-shadow: inset 0 0 0 1.5px currentColor; }
+  .btn-quiet:hover { background: rgb(22 53 44 / 0.08); }
+  .link { color: var(--color-hydrangea); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+  .label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 4px; }
+  .field {
+    width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px; border: 1.5px solid #7d918c; border-radius: 6px;
+    background: #fff; color: var(--color-pine); font-size: 1rem;
+  }
+  .notice { border-left: 4px solid var(--color-brass); background: #fff; padding: 12px 16px; }
+
+  /* The key board. Every key is a real room; an empty hook is a room that is taken. */
+  .keys { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+  .key { position: relative; display: block; height: 62px; }
+  .key::before {
+    content: ""; position: absolute; top: 0; left: 50%; width: 7px; height: 7px; margin-left: -3.5px;
+    border-radius: 50%; background: var(--color-brass);
+  }
+  .key .painted {
+    position: absolute; inset: 24px 0 auto; text-align: center; font-size: 0.8rem; color: #9fb8b0;
+  }
+  .fob {
+    position: absolute; inset: 4px 1px 0; display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 7px; max-width: 46px; margin-inline: auto; font-weight: 600; font-size: 0.88rem; color: var(--color-pine);
+    transform-origin: 50% 0; transition: transform 0.35s ease, opacity 0.25s;
+  }
+  .fob::before {
+    content: ""; position: absolute; inset: 13px 0 0; z-index: -1; background: var(--color-brass);
+    border-radius: 50% 50% 8px 8px / 42% 42% 8px 8px;
+    mask: radial-gradient(circle 3.5px at 50% 8px, transparent 97%, #000);
+  }
+  .fob::after {
+    content: ""; position: absolute; top: 0; left: 50%; width: 14px; height: 24px; margin-left: -7px;
+    border: 1.5px solid #f1d9a3; border-radius: 50%;
+  }
+  a.key { z-index: 0; }
+  a.key:hover .fob { transform: rotate(-7deg); }
+  .key.taken .fob { opacity: 0; transform: translateY(18px) rotate(12deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

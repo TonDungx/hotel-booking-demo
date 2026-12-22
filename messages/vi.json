@@ -125,11 +125,31 @@
     "heading": "Một ngày ở Dốc Sương",
     "intro": "Mọi thứ dưới đây đã có trong giá phòng.",
     "schedule": [
-      { "time": "6:30 – 10:00", "name": "Bữa sáng", "text": "Bánh mì nóng, trứng, trái cây trong vườn và cà phê Cầu Đất. Muốn ăn tại phòng thì treo thẻ ngoài cửa từ tối hôm trước." },
-      { "time": "8:00 – 18:00", "name": "Mượn xe đạp", "text": "Có tám chiếc xe đạp ở nhà để xe. Lễ tân vẽ sẵn cho bạn đường xuống hồ ít dốc nhất." },
-      { "time": "15:00 – 17:00", "name": "Trà chiều", "text": "Trà atisô và mứt nhà làm, dọn ở hiên tầng một. Hôm nào mưa thì chuyển vào phòng đọc." },
-      { "time": "18:00 – 21:00", "name": "Bếp lửa ngoài sân", "text": "Có ghế, chăn và khoai lang để nướng. Trời mưa thì nghỉ." },
-      { "time": "Cả ngày", "name": "Phòng đọc", "text": "Khoảng bốn trăm cuốn sách tiếng Việt và tiếng Anh, có bàn làm việc và wifi." }
+      {
+        "time": "6:30 – 10:00",
+        "name": "Bữa sáng",
+        "text": "Bánh mì nóng, trứng, trái cây trong vườn và cà phê Cầu Đất. Muốn ăn tại phòng thì treo thẻ ngoài cửa từ tối hôm trước."
+      },
+      {
+        "time": "8:00 – 18:00",
+        "name": "Mượn xe đạp",
+        "text": "Có tám chiếc xe đạp ở nhà để xe. Lễ tân vẽ sẵn cho bạn đường xuống hồ ít dốc nhất."
+      },
+      {
+        "time": "15:00 – 17:00",
+        "name": "Trà chiều",
+        "text": "Trà atisô và mứt nhà làm, dọn ở hiên tầng một. Hôm nào mưa thì chuyển vào phòng đọc."
+      },
+      {
+        "time": "18:00 – 21:00",
+        "name": "Bếp lửa ngoài sân",
+        "text": "Có ghế, chăn và khoai lang để nướng. Trời mưa thì nghỉ."
+      },
+      {
+        "time": "Cả ngày",
+        "name": "Phòng đọc",
+        "text": "Khoảng bốn trăm cuốn sách tiếng Việt và tiếng Anh, có bàn làm việc và wifi."
+      }
     ],
     "goodHeading": "Cần biết trước",
     "good": [
@@ -158,11 +178,6 @@
     "title": "Không có trang này",
     "text": "Đường dẫn có thể đã gõ sai hoặc đơn đặt phòng không tồn tại.",
     "home": "Về trang chủ"
-  },
-  "error": {
-    "title": "Trang gặp lỗi",
-    "text": "Dữ liệu của bạn vẫn an toàn. Hãy thử tải lại.",
-    "retry": "Tải lại"
   },
   "admin": {
     "title": "Quản lý khách sạn",
@@ -205,7 +220,12 @@
     "total": "Tổng tiền",
     "state": "Trạng thái",
     "email": "Email xác nhận",
-    "emailStatus": { "sent": "Đã gửi", "simulated": "Giả lập", "failed": "Gửi lỗi", "pending": "Đang gửi" },
+    "emailStatus": {
+      "sent": "Đã gửi",
+      "simulated": "Giả lập",
+      "failed": "Gửi lỗi",
+      "pending": "Đang gửi"
+    },
     "refund": "Hoàn tiền",
     "refundConfirm": "Hoàn {price} cho {guest} và nhả phòng {number}?",
     "refundFailed": "Chưa hoàn được tiền. Tải lại trang rồi thử lại.",

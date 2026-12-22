@@ -3,7 +3,8 @@ import type { Booking } from "./booking";
 import { appUrl, requireSimulation } from "./config";
 import { nightsBetween } from "./dates";
 import { pool } from "./db";
-import { fill, getDict, money, pick, showDate } from "./i18n";
+import { fill, money, pick, showDate } from "./format";
+import { getDict } from "./i18n";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 

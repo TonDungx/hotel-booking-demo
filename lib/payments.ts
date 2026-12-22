@@ -21,7 +21,7 @@ export async function createCheckout(b: Booking, client?: Stripe): Promise<strin
   const session = await (client ?? stripe()).checkout.sessions.create(
     {
       mode: "payment",
-      payment_method_types: ["card"],
+      allowed_payment_method_types: ["card"], // cards settle at once, so "completed" means paid
       customer_email: b.guest_email,
       locale: b.locale,
       line_items: [

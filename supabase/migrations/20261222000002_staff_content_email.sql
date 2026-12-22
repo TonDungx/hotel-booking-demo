@@ -1,3 +1,15 @@
+-- Concurrent inserts that check the same exclusion constraint can deadlock: 20 guests racing for the
+-- last room took 17-19 seconds and most got "deadlock detected". The constraint still decides who
+-- gets the room; this lock only makes the others wait their turn, and is released at commit.
+-- ponytail: one lock for the whole hotel, use one per room type if holds ever queue up.
+alter function create_hold(bigint, date, date, text) rename to take_free_room;
+create function create_hold(p_type bigint, p_in date, p_out date, p_email text)
+returns uuid language plpgsql as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('create_hold'));
+  return take_free_room(p_type, p_in, p_out, p_email);
+end $$;
+
 -- Room content the manager can edit.
 alter table room_types
   add column description_vi text not null default '',
@@ -52,9 +64,11 @@ grant select on room_types to anon, authenticated;
 grant select on rooms, bookings, staff, emails to authenticated;
 grant update (name_vi, name_en, description_vi, description_en, price_vnd) on room_types to authenticated;
 
-revoke execute on function create_hold(bigint, date, date, text) from anon, authenticated;
+revoke execute on function create_hold(bigint, date, date, text) from public, anon, authenticated;
+revoke execute on function take_free_room(bigint, date, date, text) from public, anon, authenticated;
 revoke execute on function confirm_booking(text, uuid) from anon, authenticated;
 grant execute on function create_hold(bigint, date, date, text) to service_role;
+grant execute on function take_free_room(bigint, date, date, text) to service_role;
 grant execute on function confirm_booking(text, uuid) to service_role;
 revoke execute on function staff_role() from public, anon;
 grant execute on function staff_role() to authenticated;
